@@ -1,25 +1,32 @@
 # Cooperative Credit Intelligence
 
-Projeto de portfólio em Ciência da Computação: análise de uma carteira de crédito de uma cooperativa fictícia, usando PostgreSQL, Python, modelagem relacional e matemática financeira. Dados exclusivamente sintéticos; não representa sistemas internos, políticas ou resultados reais do Sicredi.
+Projeto de portfólio em Ciência da Computação: inteligência de dados aplicada à carteira de crédito de uma cooperativa fictícia, com PostgreSQL e Python. Dados exclusivamente sintéticos; não representa sistemas internos, políticas ou resultados reais do Sicredi.
 
-## Objetivo
+## Problema de negócio
 
-Produzir indicadores financeiros consistentes para compreender concessões, recebimentos, saldos e atrasos, comparar agências, modalidades e sistemas de amortização e apoiar a priorização de cobrança. Não estima risco, recuperação ou lucro.
+Produzir indicadores confiáveis de concessão, recebimentos, saldo em aberto, atraso, comparação entre agências, modalidades e sistemas de amortização, e priorização de cobrança por valor ou antiguidade. O sistema não estima risco, recuperação ou lucro.
 
 ## Arquitetura
 
-- `src/amortization.py`: cronogramas SAC e Price com Decimal, independentes da persistência.
-- `src/generate_data.py`: geração parametrizada e carga inicial atômica com COPY; carregador original preservado para VAL-02.
-- `sql/validate_bulk.sql`: auditoria financeira em conjuntos, executada dentro da carga inicial.
-- `sql/01_schema.sql` e `sql/02_integrity.sql`: sete tabelas normalizadas, restrições e triggers transacionais.
-- `sql/03_installment_snapshot.sql`: posição por parcela na data de referência, base para os demais indicadores financeiros.
-- `sql/04_*` a `sql/10_*`: funções analíticas de agência, aging, cobrança, evolução mensal, modalidade, sistema e recebimentos.
-- `tests/`: testes matemáticos, de integridade, concorrência e consultas.
-- [Decisões técnicas e limitações](docs/DECISIONS.md) e [resultados das validações](results/).
+```mermaid
+flowchart LR
+    A["Python: SAC / Price"] --> B["Geração determinística em lotes"]
+    B --> C["COPY em transação exclusiva"]
+    C --> D["PostgreSQL: sete tabelas e validação em conjuntos"]
+    D --> E["Funções SQL de BI"]
+    D --> F["Auditoria em fluxo"]
+```
 
-## Execução inicial
+- **Modelo relacional:** branches, members, credit_products, loans, installments, payments e payment_allocations. PK/FK/UNIQUE/CHECK; BCNF sob as dependências documentadas. Separação entre obrigações e eventos de pagamento, com alocações N:N.
+- **Matemática financeira:** `src/amortization.py`, SAC e Price com Decimal, política explícita de arredondamento e testes.
+- **Carga recomendada:** `src/load_portfolio.py` chama `src/stream_load.py` com o validador combinado testado; `src/generate_data.py` preserva referências históricas (INSERT e bulk integral) para comparação, não é a entrada recomendada para grandes volumes.
+- **Integridade:** `sql/01_schema.sql`, `sql/02_integrity.sql`, `sql/validate_bulk_combined.sql`. Triggers operacionais com bloqueios e validações adiadas; na carga inicial exclusiva em banco vazio, COPY e validação global dos mesmos invariantes antes do commit. Restrições nativas mantidas, triggers restaurados e rollback integral em caso de falha (sequências podem avançar).
+- **BI:** `sql/03_installment_snapshot.sql` até `sql/10_contractual_receivables.sql`. Granularidade e data de referência explícitas; funções SQL reutilizáveis.
+- **Validação:** `tests/`, `src/verify_stream_load.py`, `src/profile_stream.py` e [registros experimentais](results/).
 
-Ambiente utilizado pelo autor: Windows, Python 3.11.5, PostgreSQL e pgAdmin 4. Instale as dependências em ambiente virtual:
+## Execução
+
+Ambiente testado: Windows, Python 3.11.5, PostgreSQL 19.0 (versão reportada pelo servidor local), Psycopg e pgAdmin 4.
 
 ```powershell
 python -m venv .venv
@@ -27,23 +34,63 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-1. Em uma conexão de manutenção do PostgreSQL, execute `sql/create_BD.sql` para criar o banco `cooperative_credit`, caso ainda não exista.
-2. Conecte-se ao banco criado e execute, uma única vez, os scripts principais de `01_schema.sql` a `10_contractual_receivables.sql`, em ordem numérica.
-3. Com o banco vazio e os triggers instalados, execute `python -m src.generate_data --seed 42 --members 100` na raiz do repositório. A senha é solicitada interativamente.
-4. Consulte, por exemplo:
+1. Crie o banco `cooperative_credit` com `sql/create_BD.sql` em conexão de manutenção.
+2. Conecte-se ao banco criado e execute uma única vez os scripts numerados de `01_schema.sql` a `10_contractual_receivables.sql`, na ordem.
+3. Para reproduzir os índices do experimento de escala, execute também `sql/create_profile_indexes.sql` uma vez, antes da carga. São cinco índices B-tree adicionais; não se afirma ganho individual em todas as consultas. A rotina de perfil cria os mesmos índices automaticamente em seu banco isolado.
+4. Na raiz do repositório, carregue a carteira sintética (banco vazio, usuário proprietário das tabelas ou administrador; senha solicitada interativamente):
+
+```powershell
+python -m src.load_portfolio --seed 42 --members 100 --batch-size 1000
+```
+
+A interface suporta até 100.000 associados e lotes de até 10.000; a configuração de escala validada foi lote de 1.000. Não reexecute os scripts de criação em banco já instalado nem a carga em banco não vazio.
+
+### Exemplos analíticos
 
 ```sql
 SELECT * FROM public.branch_indicators(DATE '2026-12-01');
+SELECT * FROM public.collection_priorities(DATE '2026-12-01');
+SELECT * FROM public.installment_snapshot(DATE '2026-12-01');
 ```
 
-Não execute novamente scripts de criação de objetos já instalados. O gerador recusa sobrescrever uma base não vazia. A carga inicial otimizada requer o proprietário das tabelas (ou administrador); suspende somente os triggers financeiros personalizados sob bloqueio exclusivo, verifica todos os invariantes e os restaura antes do commit. As restrições nativas permanecem ativas. Implementação experimental VAL-02: veja [decisão D-009](docs/DECISIONS.md#d-009--carga-inicial-em-massa-e-validação-em-conjuntos).
+O saldo em aberto inclui juros contratuais, não equivale ao saldo de principal. A proporção vencida em aberto é gerencial, não regulatória. A projeção contratual não é previsão de recebimento.
 
-## Validação e estado
+## Escalabilidade e evidências
 
-Os 67 itens de verificação implementados foram aprovados conforme confirmações de execução local do autor (incluem métodos de teste Python e verificações SQL de granularidade diferente). Consulte os registros em `results/`. Isso não equivale a cobertura de código nem prova exaustiva.
+A carga original por registro repetia validações e mantinha a carteira em memória. A solução em fluxo elimina materialização integral no Python, reduz trocas cliente-servidor por COPY e verifica invariantes em conjuntos, sem relaxar as regras financeiras no cenário definido.
 
-Implementação funcional concluída. Auditoria independente de reprodução, análise empírica de índices, exportação CSV, teste de integração Power BI e documentação final ainda pendentes. Os indicadores são descritivos e condicionados às premissas de cronograma fixo e dados sintéticos.
+| Indicador | 10.000 associados | 100.000 associados |
+|---|---:|---:|
+| Registros auditados | 537.731 | 5.403.182 |
+| Pico Python: geração | 11,46 MiB | 11,73 MiB |
+| Pico Python: auditoria | 27,82 MiB | 28,53 MiB |
+| Geração + carga + auditoria | 25,389 s | 373,833 s |
+| Auditoria integral | Aprovada | Aprovada |
 
-## Licença
+Lote fixo 1.000, semente 42, validador combined, mesmas configurações registradas. A escala cresce 10,05x e os picos rastreados menos de 3%. O tempo cresce 14,72x (throughput cai 31,76%); não há prova de tempo linear. Cada escala é uma observação local, sem garantia de desempenho em outro ambiente.
 
-Consulte [LICENSE](LICENSE).
+Sob o modelo sintético de cardinalidades limitadas, geração/preparação/auditoria Python têm trabalho linear no número de registros N, espaço auxiliar proporcional ao lote b; reserva/ordenação de IDs tem limite O(N log(b+1)). A materialização exige ao menos trabalho Omega(N). Para o modelo de índices B-tree e planos SQL observados, operações indexadas podem custar O(N log N); não há demonstração de complexidade global do SGBD. Memória rastreada não representa RSS, memória do servidor ou WAL. [Análise formal e resultados completos](results/17_final_scalability.md).
+
+## Testes e reprodução
+
+```powershell
+python -m unittest discover -s tests -v
+python -m src.verify_stream_load --run 1
+python tests/02_concurrency.py --database cooperative_credit_stream_test_1
+```
+
+Use um identificador de execução ainda não existente; o teste cria um banco novo. 14 testes unitários, 9 regressões SQL e 3 verificações concorrentes aprovadas na regressão D-013, além de rollback, auditorias e reconciliação independente de indicadores. A nova interface de linha de comando é um adaptador do carregador testado; sua execução local específica ainda não foi confirmada.
+
+Para reproduzir o benchmark (banco isolado novo; confirme recursos disponíveis):
+
+```powershell
+python -m src.profile_stream --members 100000 --batch-size 1000 --run 1 --validator combined
+```
+
+O comando inclui passes de diagnóstico além do tempo do pipeline informado. Não execute novamente em banco de perfil existente; escolha outro run.
+
+## Estado e limites
+
+Núcleo SQL/Python e avaliação de escala concluídos. Exportação CSV e integração efetiva com Power BI permanecem pendentes; não são funcionalidades validadas deste repositório. Sem dados reais, risco preditivo, juros moratórios, renegociação ou histórico de edições retroativas. A matemática SAC/Price é garantida pelo gerador testado, não recalculada pelos triggers; escritas diretas fora do fluxo podem violar a coerência matemática. O projeto não é um sistema bancário de produção. A carga em massa não se aplica a banco operacional concorrente.
+
+[Decisões e limitações](docs/DECISIONS.md) · [Evidências de testes](results/) · [Licença](LICENSE)

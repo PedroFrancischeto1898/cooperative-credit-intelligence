@@ -89,7 +89,7 @@ Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por 
 - [ ] IMP-02.2 — exportações reproduzíveis e integração com Power BI.
 - [x] VAL-01 — testes implementados de integridade, matemática, rollback, concorrência e indicadores (67/67 conforme confirmações locais; evidências em results/).
 - [x] VAL-01.1 — auditoria de reprodutibilidade: duas gerações iguais, 5.920 registros correspondentes nas sete tabelas e indicadores por agência reconciliados independentemente em Python; evidência local em results/12_reproducibility.md.
-- [ ] VAL-02 — avaliação de desempenho.
+- [x] VAL-02 — avaliação de desempenho e escala, concluída em results/17_final_scalability.md.
 - [ ] DOC-01 — documentação de execução, resultados, limitações, revisão de credenciais e publicação.
 
 O repositório deve permanecer privado até revisão e validação final. Não armazenar senhas, tokens ou arquivos .env versionados. O prazo de candidatura é 18/12/2026; o orçamento inicial de 90 minutos é uma referência de escopo, não uma garantia. O TCC tem prioridade e a candidatura não depende da conclusão do projeto.
@@ -176,3 +176,7 @@ Aprovada em 17/12/2026 a suspensão da PERF-04 (junção borrower/date), prioriz
 
 ### Evidência final da D-014
 Experimento de 100000 associados concluído: 5403182 registros, 100 lotes, auditoria aprovada e ausência das chamadas financeiras monitoradas. Picos Python +2,39%/+2,55%, razão temporal 14,7242 para razão de volume 10,0481; critérios de triagem satisfeitos. Análise matemática e limitações registradas em results/17_final_scalability.md. Encerrar experimentos de otimização e iniciar consolidação; VAL-02 experimental concluída, revisão final e merge pendentes. Não declarar complexidade global linear ou espaço constante no PostgreSQL.
+
+
+## D-015 — Consolidação do núcleo SQL/Python (17/12/2026)
+Encerrada a otimização conforme D-014, com autorização do autor para concluir e integrar a branch. A entrada recomendada src/load_portfolio.py chama o carregador stream/combined já testado, preservando as rotinas anteriores para reprodução e auditoria independente; nenhum algoritmo financeiro, invariante, consulta analítica ou mecanismo de concorrência alterado. Os cinco índices do perfil ficam em script opcional sql/create_profile_indexes.sql para reproduzir o ambiente experimental; não afirmar benefício individual sem ensaio específico. README atualizado com instalação, execução, resultados, hipóteses e limitações. A regressão D-013 e o perfil de 100000 foram executados pelo autor antes desta consolidação; a nova interface CLI ainda não foi executada localmente. Exportação CSV, integração Power BI, e revisão de publicação pública permanecem fora desta consolidação; repositório continua privado. Preservar histórico da branch, sem force-push ou remoção de dados.
