@@ -1,6 +1,6 @@
 # Decisões técnicas e plano de execução
 
-Registro consolidado em 16/12/2026. Todas as decisões D-001 a D-007 foram aprovadas pelo autor durante o planejamento. Os detalhes de implementação ainda devem ser verificados por testes.
+Registro consolidado em 16/12/2026. Todas as decisões D-001 a D-007 foram aprovadas pelo autor durante o planejamento. O estado da implementação e das validações está atualizado no plano abaixo; evidências em results/.
 
 ## D-001 — Problema de negócio
 Analisar uma carteira de crédito de uma cooperativa fictícia, produzindo indicadores confiáveis para gestão de agências, modalidades e associados. Dados exclusivamente sintéticos, sem dados pessoais reais. Projeto independente inspirado em produtos financeiros publicamente documentados pelo Sicredi; não reproduz seus sistemas internos.
@@ -45,16 +45,24 @@ PostgreSQL local como solução principal (substitui as propostas anteriores de 
 - Comparar consultas com EXPLAIN (ANALYZE, BUFFERS) sob condições equivalentes, múltiplas execuções quando possível, considerar cache, tamanho da base, armazenamento e custo de escrita. Validar igualdade de resultados. Não prometer melhorias não medidas.
 - Centralizar transformações analíticas em SQL e fornecer CSV reproduzível, com granularidade explícita, além de acesso direto via PostgreSQL ao Power BI. Conexão direta somente validada após teste efetivo. O projeto BI deve poder funcionar sem o servidor por meio dos CSVs.
 
+## D-008 — Escopo analítico final
+
+Consolidação das escolhas aprovadas durante a implementação: cinco faixas de atraso (1–30, 31–60, 61–90, 91–180, 181+ dias); rankings independentes por associado, sem pesos ou inferência de recuperação; projeção exclusivamente contratual dos recebimentos, separando vencidos, vencimento na referência e futuros, descontadas as alocações já realizadas; recebimentos históricos pela data efetiva do pagamento. Comparações por modalidade e sistema são descritivas. A simulação controlada SAC/Price fica no projeto BI/Excel. Nenhuma nova funcionalidade SQL está prevista.
+
+Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por parcela, 04 Q-02 agência, 05 Q-03 aging, 06 Q-04 cobrança, 07 Q-05 concessões mensais, 08 Q-06 modalidades, 09 Q-07 sistemas, 10 Q-08 recebimentos. A criação inicial do banco é etapa 00.
+
 ## Plano e estado
 - [x] PLAN-01 — requisitos e regras de negócio.
 - [x] PLAN-02 — modelagem e integridade.
 - [x] IMP-01.1 — verificação do ambiente (relato e consulta local do autor).
 - [x] IMP-01.2 — banco cooperative_credit criado (confirmado pelo autor).
-- [ ] IMP-01.3 — estruturação inicial: este registro, organização progressiva de sql/, src/, tests/, data/ e results/.
-- [ ] IMP-01.4 — esquema das sete tabelas, restrições, triggers e transações.
-- [ ] IMP-01.5 — algoritmos SAC/Price e geração sintética reproduzível.
-- [ ] IMP-02 — consultas e exportações.
-- [ ] VAL-01 — testes de integridade, matemática, rollback, concorrência e indicadores.
+- [x] IMP-01.3 — estruturação inicial do repositório; diretórios de exportação final ainda sujeitos à etapa IMP-02.
+- [x] IMP-01.4 — esquema das sete tabelas, restrições, triggers e transações; testes locais aprovados.
+- [x] IMP-01.5 — algoritmos SAC/Price e geração sintética implementados e executados localmente; auditoria independente de reprodutibilidade ainda pendente.
+- [x] IMP-02.1 — oito consultas analíticas implementadas e validadas localmente.
+- [ ] IMP-02.2 — exportações reproduzíveis e integração com Power BI.
+- [x] VAL-01 — testes implementados de integridade, matemática, rollback, concorrência e indicadores (67/67 conforme confirmações locais; evidências em results/).
+- [ ] VAL-01.1 — auditoria de reprodutibilidade da base sintética e reconciliação independente.
 - [ ] VAL-02 — avaliação de desempenho.
 - [ ] DOC-01 — documentação de execução, resultados, limitações, revisão de credenciais e publicação.
 
