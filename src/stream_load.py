@@ -13,8 +13,9 @@ from time import perf_counter
 from src.amortization import schedule, money
 from src.generate_data import (
     REFERENCE_DATE, PRODUCTS, TABLES, add_months, _check_trigger_state,
-    _set_financial_triggers, _reserve_ids, _copy_rows, validate_bulk,
+    _set_financial_triggers, _reserve_ids, _copy_rows,
 )
+from src.validation_variants import validate, variant
 
 
 def catalog_branches():
@@ -98,12 +99,14 @@ def business_rows(batch, bids, pids, mids, lids, iids, payids):
     }
 
 
-def load_stream(conn, seed, members, batch_size=1000, *, metrics=None):
-    return _load_batches(conn, iter_batches(seed, members, batch_size), metrics=metrics)
+def load_stream(conn, seed, members, batch_size=1000, *, metrics=None, validator="combined"):
+    return _load_batches(conn, iter_batches(seed, members, batch_size),
+                         metrics=metrics, validator=validator)
 
 
-def _load_batches(conn, batches, *, metrics=None):
+def _load_batches(conn, batches, *, metrics=None, validator="combined"):
     """Consume batches atomically; injectable iterable for rollback tests."""
+    variant(validator)  # Reject unknown variants before any database work.
     times = {}
     counts = dict.fromkeys(TABLES, 0)
     started = perf_counter()
@@ -174,7 +177,7 @@ def _load_batches(conn, batches, *, metrics=None):
         measured("force_constraints_seconds", conn.execute, "SET CONSTRAINTS ALL IMMEDIATE")
         inserted = perf_counter()
         measured("analyze_seconds", conn.execute, "ANALYZE " + ", ".join("public." + t for t in TABLES))
-        measured("validation_seconds", validate_bulk, conn)
+        measured("validation_seconds", validate, conn, validator)
         measured("trigger_restore_seconds", _set_financial_triggers, conn, True)
     if metrics is not None:
         metrics.update(times)

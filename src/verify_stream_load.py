@@ -1,5 +1,6 @@
 """Integration regression on a new isolated database, never the main database."""
 import argparse
+from datetime import timedelta
 from decimal import Decimal
 from getpass import getpass
 
@@ -14,14 +15,19 @@ from src.stream_load import iter_batches, _load_batches, load_stream, audit_stre
 from src.verify_bulk_load import assert_empty
 
 
-def invalid_tail(native=False):
+def invalid_tail(kind):
     batches = iter_batches(42, 100, 50)
     yield next(batches)
     m, l, i, p = next(batches)
-    if native:
+    if kind == "native":
         i = (i[0][:3] + (Decimal("-1"), i[0][4]), *i[1:])
-    else:
+    elif kind == "schedule":
         l = (l[0][:3] + (l[0][3] + Decimal("1"),) + l[0][4:], *l[1:])
+    elif kind == "due_date":
+        # Only the due-date rule is violated; preserve all money and links.
+        i = (i[0][:2] + (l[i[0][0]][-1] - timedelta(days=1),) + i[0][3:], *i[1:])
+    else:
+        raise ValueError(kind)
     yield m, l, i, p
 
 
@@ -46,20 +52,22 @@ def main():
     with psycopg.connect(**config, dbname=database, autocommit=True) as conn:
         for path in sorted((ROOT / "sql").glob("[0-9][0-9]_*.sql")):
             conn.execute(path.read_text(encoding="utf-8"))
-        for native in (False, True):
+        for kind in ("schedule", "due_date", "native"):
             with conn.transaction():
                 try:
-                    _load_batches(conn, invalid_tail(native))
+                    _load_batches(conn, invalid_tail(kind), validator="combined")
                 except CheckViolation as exc:
-                    if native:
+                    if exc.sqlstate != "23514":
+                        raise
+                    if kind == "native":
                         if exc.diag.constraint_name != "installments_principal_amount_check":
                             raise
-                    elif not exc.diag.message_primary.startswith("Invalid schedule for loan"):
+                    elif not exc.diag.message_primary.startswith("Invalid schedule or due date for loan"):
                         raise
                 else:
                     raise AssertionError("Invalid final batch accepted")
                 assert_empty(conn)
-            print(f"PASS - invalid final batch rollback (native={native})")
+            print(f"PASS - invalid final batch rollback ({kind}, combined validator)")
         with conn.transaction():
             try:
                 _load_batches(conn, interrupted())
@@ -96,7 +104,7 @@ def main():
         with conn.transaction():
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             audit_stream(conn, 42, 100, 31, indicators=True)
-        print(f"SUCCESS - stream integration; database: {database}")
+        print(f"SUCCESS - stream integration (combined validator); database: {database}")
         print(f"Next: python tests/02_concurrency.py --database {database}")
 
 

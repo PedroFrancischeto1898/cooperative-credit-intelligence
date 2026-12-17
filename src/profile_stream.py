@@ -13,6 +13,7 @@ from psycopg import sql
 from src.benchmark import ROOT, create_candidates
 from src.profile_diagnostics import validation_plans
 from src.stream_load import audit_stream, iter_batches, load_stream
+from src.validation_variants import VARIANTS, variant
 
 
 def memory_pass(conn, members, batch_size):
@@ -38,10 +39,11 @@ def main():
     parser.add_argument("--members", type=int, choices=(100, 1000, 10000, 100000), required=True)
     parser.add_argument("--batch-size", type=int, default=1000)
     parser.add_argument("--run", type=int, default=1)
+    parser.add_argument("--validator", choices=tuple(VARIANTS), default="combined")
     args = parser.parse_args()
     if not 1 <= args.batch_size <= 10000 or not 1 <= args.run <= 999:
         parser.error("batch-size must be 1..10000 and run 1..999")
-    suffix = f"{args.members}_stream_{args.batch_size}_{args.run}"
+    suffix = f"{args.members}_stream_{args.batch_size}_{args.run}_{args.validator}"
     database = f"cooperative_credit_profile_{suffix}"
     destination = ROOT / "results" / f"profile_load_{suffix}.json"
     if destination.exists():
@@ -66,7 +68,8 @@ def main():
             conn.execute("SET LOCAL track_functions = 'pl'")
             create_candidates(conn)
             started = perf_counter()
-            counts = load_stream(conn, 42, args.members, args.batch_size, metrics=metrics)
+            counts = load_stream(conn, 42, args.members, args.batch_size,
+                                 metrics=metrics, validator=args.validator)
             functions = conn.execute("""
                 SELECT funcname, calls FROM pg_stat_xact_user_functions
                 WHERE schemaname='public' AND calls>0
@@ -87,10 +90,12 @@ def main():
         print("Collecting validation plans and separate Python memory measurements...", flush=True)
         with conn.transaction():
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            plans = validation_plans(conn)
+            path, names = variant(args.validator)
+            plans = validation_plans(conn, path.read_text(encoding="utf-8"), names)
         memory = memory_pass(conn, args.members, args.batch_size)
     report = dict(database=database, members=args.members, batch_size=args.batch_size, seed=42,
-                  mode="stream", run=args.run, row_counts=counts, environment=environment,
+                  mode="stream", validator=args.validator, run=args.run,
+                  row_counts=counts, environment=environment,
                   observed_calls_match=True, functions=functions, bulk_row_audit_passed=True,
                   profiling=metrics, validation_plans=plans, python_memory=memory)
     with destination.open("x", encoding="utf-8") as output:

@@ -32,3 +32,6 @@ Schedule plus due date: separate execution sum 1358.830 ms vs 345.668 ms combine
 
 ## Conclusion / next decision
 Candidate meets tested acceptance/rejection equivalence and shows a consistent directional gain across the four measured pairs, with work reduction supported by plans. Recommend adopting it experimentally within the atomic stream loader, preserving the reference SQL and operational triggers; rerun rollback, integrity, equivalence and profile with the candidate in the actual transaction before concluding. Keep optimization of borrower/date joins separate. No loader change or main merge in this record; adoption pending author approval.
+
+### Adoção experimental aprovada
+D-013 registra a aprovação de integração no carregador stream; a validação transacional e o perfil integrado continuam pendentes. O validador de referência permanece selecionável.

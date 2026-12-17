@@ -2,9 +2,25 @@ import unittest
 
 from src.compare_validation import COMBINED_NAMES, scripts
 from src.profile_diagnostics import CHECK_NAMES, validation_queries
+from src.validation_variants import variant, validate
+from src.stream_load import _load_batches
+from unittest.mock import Mock
 
 
 class CombinedValidationTests(unittest.TestCase):
+    def test_variant_dispatch(self):
+        conn = Mock()
+        for name, source in scripts().items():
+            validate(conn, name)
+            conn.execute.assert_called_with(source)
+        self.assertEqual(variant("combined")[1], COMBINED_NAMES)
+
+    def test_unknown_variant_before_database_access(self):
+        conn = Mock()
+        with self.assertRaises(ValueError):
+            _load_batches(conn, (), validator="unknown")
+        self.assertEqual(conn.mock_calls, [])
+
     def test_only_schedule_and_due_date_change(self):
         source = scripts()
         reference = validation_queries(source["reference"], CHECK_NAMES)

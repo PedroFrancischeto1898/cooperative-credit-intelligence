@@ -6,10 +6,7 @@ import tracemalloc
 from src.audit_data import audit_tables
 from src.generate_data import VALIDATION_SQL, generate
 
-CHECK_NAMES = (
-    "loan_schedule", "due_date", "payment_total",
-    "installment_overpayment", "payment_borrower_date",
-)
+from src.validation_variants import REFERENCE_NAMES as CHECK_NAMES
 
 
 def validation_queries(source, names=CHECK_NAMES):

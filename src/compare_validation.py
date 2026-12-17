@@ -3,7 +3,7 @@
 Run from the repository root:
     python -m src.compare_validation --run 1
 Uses a NEW small fixture database and the existing 10,000-member stream profile.
-No existing database is modified. Both production loaders keep the reference SQL.
+No existing database is modified. The original bulk loader keeps the reference SQL.
 """
 import argparse
 import json
@@ -21,11 +21,7 @@ from src.generate_data import TABLES, VALIDATION_SQL, _check_trigger_state, load
 from src.profile_diagnostics import CHECK_NAMES, validation_plans
 from src.verify_bulk_load import fixture
 
-COMBINED_SQL = ROOT / "sql" / "validate_bulk_combined.sql"
-COMBINED_NAMES = (
-    "loan_schedule_and_due_date", "payment_total",
-    "installment_overpayment", "payment_borrower_date",
-)
+from src.validation_variants import COMBINED_SQL, COMBINED_NAMES
 
 
 class RollbackFixture(Exception):

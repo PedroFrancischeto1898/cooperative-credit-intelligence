@@ -1,5 +1,5 @@
 -- PERF-03 candidate: combine schedule and due-date validation in one aggregation.
--- Experimental; not used by the default loader.
+-- Default for the experimental stream loader; original bulk SQL is retained.
 -- Requires the native constraints of 01_schema.sql; no COMMIT or trigger changes.
 -- Mirrors the invariants in 02_integrity.sql, without recomputing SAC/Price.
 DO $bulk$
