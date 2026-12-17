@@ -33,3 +33,24 @@ Next: `python tests/02_concurrency.py --database cooperative_credit_bulk_test_2`
 - SUCCESS: 3 concurrency checks passed; fixture cleaned up.
 
 The optimized database retained the original operational concurrency protection in the tested scenario. This does not establish correctness for every concurrent interleaving. Remaining analytic/mathematical regression and performance measurements are pending; main remains unchanged.
+
+
+## Bulk performance — first run at each scale
+
+17/12/2026 — local execution reported by the author. All three JSON profiles supplied in the conversation were inspected. Seed 42; candidate indexes present; PostgreSQL 19.0 x86_64 Windows, Python 3.11.5, shared_buffers 128MB, work_mem 4MB, effective_cache_size 4GB, random_page_cost 4, max_parallel_workers_per_gather 2, JIT off, plan_cache_mode auto.
+
+| Members | Rows | Insertion (s) | ANALYZE (s) | Validation (s) | Trigger restore (s) | Load through commit (s) | Rows/s |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 5920 | 0.1749094 | 0.0238308 | 0.0256478 | 0.0029776 | 0.2351080 | 25179.9 |
+| 1000 | 53427 | 1.1476559 | 0.0728920 | 0.1575966 | 0.0029576 | 1.3876092 | 38502.9 |
+| 10000 | 537731 | 21.8973090 | 0.5653971 | 4.2087003 | 0.0099369 | 26.7678418 | 20088.7 |
+
+All three runs: observed_calls_match=true, functions=[], bulk_row_audit_passed=true. The five monitored per-row financial functions had zero recorded calls; this does not mean zero financial validation or zero native constraint enforcement. Every stored business field and relationship was compared against the generated dataset after the timed interval. Generation, database/schema creation, index creation and post-load audit are outside load-through-commit timing.
+
+At 10,000 members, earlier original-loader runs with pre-validation ANALYZE reported insertion + validation of 340.70 s and 563.60 s. Bulk insertion + validation = 26.1060 s (excluding ANALYZE, trigger restoration and commit). Observed descriptive ratios: 13.05x and 21.59x; time reduction 92.34% and 95.37%. The instrumentation boundaries are not perfectly identical (bulk insertion includes forcing native constraints), conditions varied, and the first earlier run had partial interference; these are not controlled causal estimates. The interrupted original run is not a completed timing.
+
+From 1000 to 10000 members, row count grew 10.06x and load-through-commit time 19.29x. Throughput declined at the largest scale; linear scaling is not established. Cause is unknown. One bulk observation per scale is insufficient to quantify variability or asymptotic complexity.
+
+Source reports (retained locally by author): profile_load_100_bulk_1.json, profile_load_1000_bulk_1.json, profile_load_10000_bulk_1.json. This commit records the summarized evidence, not copies of the raw reports.
+
+Status: substantial observed improvement at target scale with row equivalence and passed integration/concurrency tests. Remaining analytic/mathematical regression, comparable timing confirmation and author approval before merge. No change to main.
