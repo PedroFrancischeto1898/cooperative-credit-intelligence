@@ -117,3 +117,16 @@ Aprovada pelo autor em 17/12/2026 para implementação exclusiva em `perf/val-02
 4. Merge somente após análise dos resultados e aprovação explícita do autor. Branch main e evidências anteriores preservadas.
 
 Estado: implementação experimental; execução PostgreSQL local pendente.
+
+
+## D-010 — Escalabilidade e diagnóstico direcionado (PERF-01)
+
+Aprovada em 17/12/2026 a análise e instrumentação, sem aprovação antecipada de uma nova arquitetura. Referência bulk funcional: `1d675e3ffcd7ee893661125299b646444f143d00`; resultados em results/13_bulk_load.md.
+
+**Análise:** N associados, L contratos, I parcelas, P pagamentos, A alocações. Com os limites do gerador atual L<=2N, I<=48N e P<=A<=96N, o total R=Theta(N). A geração materializa toda a carteira (Theta(N) espaço); ordenação global de pagamentos tem limite superior genérico O(P log P), sem inferir custo efetivo do Timsort em dados parcialmente ordenados. A ordenação por associado permite preservar a ordem (associado,data), com custo linear sob os limites atuais, e a geração em lotes fixos pode limitar a memória auxiliar do Python a O(b), sem estruturas globais. A reserva de IDs, auditoria fetchall e mapas de identidades também materializam estruturas globais. O custo da validação SQL depende dos planos e recursos do SGBD. A matemática SAC/Price tem trabalho proporcional às parcelas e não é alvo de mudança.
+
+**Decisão experimental:** instrumentar a implementação atual, sem mudar regras, SQL de validação, índices, configurações ou algoritmos de geração/carga/auditoria. Medir geração, reserva de IDs por tabela, COPY por tabela, preparação e força de restrições, tempo até commit e auditoria. COPY inclui adaptação Python, transferência e trabalho do servidor (índices, FK, WAL); os tempos não isolam causalmente cada custo interno. Medir alocações Python com tracemalloc em passagem separada de geração/auditoria, para não contaminar os tempos de referência. Não mede RSS total, memória nativa do driver nem do servidor; auditoria reporta pico total incluindo carteira retida e incremento em relação ao início da auditoria. Não mede pico de memória da etapa COPY nesta passagem. O tempo agregado geração+carga+auditoria exclui setup de banco/índices e diagnósticos. Registrar EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) dos cinco SELECTs de validação em transação somente leitura após a carga; planos reexecutados não são necessariamente idênticos aos planos internos do DO durante a carga. Usar arquivo SQL existente como fonte; falhar se o layout esperado mudar. Nenhum índice/configuração é alterado.
+
+**Protocolo:** `python -m src.profile_load --members 1000 --mode bulk --run 1 --diagnostics`, depois 10000, sequencialmente. Novos bancos e relatórios têm sufixo _diag, preservando todos os anteriores. Manter semente, índices e condições equivalentes; coletar os JSON completos. Comparar o trabalho observado e selecionar uma intervenção fundamentada, sem afirmar escalabilidade linear com uma medição por escala. A arquitetura em fluxo/lotes é candidata para reduzir a complexidade espacial, não uma alteração aprovada nesta decisão. Merge continua condicionado às validações finais e aprovação do autor.
+
+Fundamentação: [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html), [Python tracemalloc](https://docs.python.org/3.11/library/tracemalloc.html).

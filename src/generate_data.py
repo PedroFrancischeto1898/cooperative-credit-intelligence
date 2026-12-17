@@ -167,7 +167,7 @@ def validate_bulk(conn):
     conn.execute(VALIDATION_SQL.read_text(encoding="utf-8"))
 
 
-def load(conn, dataset, *, metrics=None):
+def load(conn, dataset, *, metrics=None, detail_metrics=None):
     """Exclusive, atomic initial load; requires the installed project schema.
 
     The caller must be a table owner (or administrator). Native constraints stay
@@ -178,6 +178,15 @@ def load(conn, dataset, *, metrics=None):
     """
     branches, members, loans, installments, payments = dataset
     started = perf_counter()
+
+    def measured(label, operation, *args):
+        if detail_metrics is None:
+            return operation(*args)
+        began = perf_counter()
+        result = operation(*args)
+        detail_metrics[label] = perf_counter() - began
+        return result
+
     with conn.transaction():
         isolation, role = conn.execute("""
             SELECT current_setting('transaction_isolation'),
@@ -193,37 +202,39 @@ def load(conn, dataset, *, metrics=None):
                 raise RuntimeError("Database must be empty; refusing to overwrite existing records")
         _check_trigger_state(conn)
         _set_financial_triggers(conn, False)
+        if detail_metrics is not None:
+            detail_metrics['setup_seconds'] = perf_counter() - started
 
-        bids = _reserve_ids(conn, "branches", "branch_id", len(branches))
-        mids = _reserve_ids(conn, "members", "member_id", len(members))
-        pids = _reserve_ids(conn, "credit_products", "product_id", len(PRODUCTS))
-        lids = _reserve_ids(conn, "loans", "loan_id", len(loans))
-        iids = _reserve_ids(conn, "installments", "installment_id", len(installments))
-        payids = _reserve_ids(conn, "payments", "payment_id", len(payments))
+        bids = measured("reserve_branches_seconds", _reserve_ids, conn, "branches", "branch_id", len(branches))
+        mids = measured("reserve_members_seconds", _reserve_ids, conn, "members", "member_id", len(members))
+        pids = measured("reserve_credit_products_seconds", _reserve_ids, conn, "credit_products", "product_id", len(PRODUCTS))
+        lids = measured("reserve_loans_seconds", _reserve_ids, conn, "loans", "loan_id", len(loans))
+        iids = measured("reserve_installments_seconds", _reserve_ids, conn, "installments", "installment_id", len(installments))
+        payids = measured("reserve_payments_seconds", _reserve_ids, conn, "payments", "payment_id", len(payments))
 
-        _copy_rows(conn, "branches", "branch_id,branch_code,name,city,state",
+        measured("copy_branches_seconds", _copy_rows, conn, "branches", "branch_id,branch_code,name,city,state",
                    ((key, *row) for key, row in zip(bids, branches)))
-        _copy_rows(conn, "members", "member_id,current_branch_id,segment,joined_at",
+        measured("copy_members_seconds", _copy_rows, conn, "members", "member_id,current_branch_id,segment,joined_at",
                    ((key, bids[b], s, d) for key, (b, s, d) in zip(mids, members)))
-        _copy_rows(conn, "credit_products", "product_id,name,description",
+        measured("copy_credit_products_seconds", _copy_rows, conn, "credit_products", "product_id,name,description",
                    ((key, name, "Synthetic credit product") for key, name in zip(pids, PRODUCTS)))
-        _copy_rows(conn, "loans",
+        measured("copy_loans_seconds", _copy_rows, conn, "loans",
                    "loan_id,member_id,product_id,originating_branch_id,principal_amount,"
                    "monthly_interest_rate,term_months,amortization_system,contracted_at",
                    ((key, mids[m], pids[p], bids[b], *rest)
                     for key, (m, p, b, *rest) in zip(lids, loans)))
-        _copy_rows(conn, "installments",
+        measured("copy_installments_seconds", _copy_rows, conn, "installments",
                    "installment_id,loan_id,installment_number,due_date,principal_amount,interest_amount",
                    ((key, lids[l], *rest) for key, (l, *rest) in zip(iids, installments)))
-        _copy_rows(conn, "payments", "payment_id,member_id,paid_at,amount",
+        measured("copy_payments_seconds", _copy_rows, conn, "payments", "payment_id,member_id,paid_at,amount",
                    ((key, mids[m], paid, sum(a for _, a in allocations))
                     for key, (m, paid, allocations) in zip(payids, payments)))
-        _copy_rows(conn, "payment_allocations", "payment_id,installment_id,amount",
+        measured("copy_payment_allocations_seconds", _copy_rows, conn, "payment_allocations", "payment_id,installment_id,amount",
                    ((key, iids[i], amount)
                     for key, (_, _, allocations) in zip(payids, payments)
                     for i, amount in allocations))
         # Also force any native deferred constraints before the custom audit.
-        conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        measured("force_constraints_seconds", conn.execute, "SET CONSTRAINTS ALL IMMEDIATE")
         inserted = perf_counter()
         conn.execute("ANALYZE " + ", ".join("public." + t for t in TABLES))
         analyzed = perf_counter()

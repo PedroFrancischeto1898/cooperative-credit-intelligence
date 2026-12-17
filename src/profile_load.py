@@ -19,6 +19,7 @@ from psycopg import sql
 from src.benchmark import ROOT, create_candidates
 from src.generate_data import TABLES, generate, load, load_original
 from src.audit_data import audit_tables
+from src.profile_diagnostics import validation_plans, trace_python_memory
 
 
 class ProfileConnection:
@@ -88,10 +89,16 @@ def main():
     parser.add_argument("--members", type=int, choices=(100, 1000, 10000), default=1000)
     parser.add_argument("--mode", choices=("baseline", "analyze", "bulk"), default="baseline")
     parser.add_argument("--run", type=int, default=1)
+    parser.add_argument("--diagnostics", action="store_true",
+                        help="Bulk-only: phase timings, separate Python memory pass and validation plans")
     args = parser.parse_args()
+    if args.diagnostics and args.mode != "bulk":
+        parser.error("--diagnostics requires --mode bulk")
     if not 1 <= args.run <= 999:
         parser.error("--run must be between 1 and 999")
     suffix = f"{args.members}_{args.mode}_{args.run}"
+    if args.diagnostics:
+        suffix += "_diag"
     database = f"cooperative_credit_profile_{suffix}"
     destination = ROOT / "results" / f"profile_load_{suffix}.json"
     if destination.exists():
@@ -103,7 +110,10 @@ def main():
         "password": getpass("PostgreSQL password: "),
         "connect_timeout": 5,
     }
+    generation_started = perf_counter()
     dataset = generate(42, args.members)
+    generation_seconds = perf_counter() - generation_started
+    diagnostics = {} if args.diagnostics else None
     print(f"Creating NEW isolated database: {database}", flush=True)
     with psycopg.connect(**config, dbname="postgres", autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
@@ -124,7 +134,10 @@ def main():
             load_started = perf_counter()
             if args.mode == "bulk":
                 metrics = {}
-                counts = load(conn, dataset, metrics=metrics)
+                detail = {} if args.diagnostics else None
+                counts = load(conn, dataset, metrics=metrics, detail_metrics=detail)
+                if diagnostics is not None:
+                    diagnostics["insertion_breakdown_seconds"] = detail
                 metrics["functions"] = [
                     {"name": name, "calls": calls, "total_ms": total, "self_ms": own,
                      "mean_self_ms": own / calls if calls else None}
@@ -158,9 +171,24 @@ def main():
         metrics["load_through_commit_seconds"] = perf_counter() - load_started
         if args.mode == "bulk":
             # Outside the timed interval; compare every business field/relationship.
+            audit_started = perf_counter()
             with conn.transaction():
                 conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 audit_tables(conn, dataset)
+            audit_seconds = perf_counter() - audit_started
+            if diagnostics is not None:
+                diagnostics["generation_seconds"] = generation_seconds
+                diagnostics["audit_seconds"] = audit_seconds
+                diagnostics["generation_load_audit_seconds"] = (
+                    generation_seconds + metrics["load_through_commit_seconds"] + audit_seconds)
+                # Do not retain the first portfolio during the traced repetition.
+                del dataset
+                print("Collecting validation plans (outside load timing)...", flush=True)
+                with conn.transaction():
+                    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                    diagnostics["validation_plans"] = validation_plans(conn)
+                print("Tracing Python memory in a separate generation/audit pass...", flush=True)
+                diagnostics["python_memory"] = trace_python_memory(conn, args.members)
         # Keep the isolated database indexed for follow-up query-plan diagnosis.
         report = {
             "database": database, "members": args.members, "seed": 42,
@@ -170,6 +198,8 @@ def main():
             "profiling": metrics,
             "bulk_row_audit_passed": True if args.mode == "bulk" else None,
         }
+        if diagnostics is not None:
+            report["diagnostics"] = diagnostics
     with destination.open("x", encoding="utf-8") as output:
         json.dump(report, output, indent=2)
     print("\nFUNCTION PROFILE (self time excludes other tracked functions):")
@@ -178,6 +208,19 @@ def main():
               f"self={row['self_ms']:.3f} ms; total={row['total_ms']:.3f} ms")
     print(f"ANALYZE + validation: {metrics['analyze_plus_validation_seconds']:.3f} s")
     print(f"Expected call counts match: {matches}")
+    if diagnostics is not None:
+        print("\nDIAGNOSTICS:")
+        for key, seconds in diagnostics["insertion_breakdown_seconds"].items():
+            print(f"  {key}: {seconds:.3f} s")
+        for key in ("generation_seconds", "audit_seconds", "generation_load_audit_seconds"):
+            print(f"  {key}: {diagnostics[key]:.3f} s")
+        for key, size in diagnostics["python_memory"].items():
+            print(f"  {key}: {size / 1024**2:.2f} MiB")
+        for name, item in diagnostics["validation_plans"].items():
+            plan = item["Plan"]
+            print(f"  {name}: {item.get('Execution Time', 0):.3f} ms; "
+                  f"temp read/write={plan.get('Temp Read Blocks', 0)}/"
+                  f"{plan.get('Temp Written Blocks', 0)} blocks")
     print(f"Report: {destination}")
     if not matches:
         raise RuntimeError("Unexpected call counts; inspect the saved report before interpretation")
