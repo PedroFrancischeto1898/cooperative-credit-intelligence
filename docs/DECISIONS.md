@@ -90,7 +90,7 @@ Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por 
 - [x] VAL-01 — testes implementados de integridade, matemática, rollback, concorrência e indicadores (67/67 conforme confirmações locais; evidências em results/).
 - [x] VAL-01.1 — auditoria de reprodutibilidade: duas gerações iguais, 5.920 registros correspondentes nas sete tabelas e indicadores por agência reconciliados independentemente em Python; evidência local em results/12_reproducibility.md.
 - [x] VAL-02 — avaliação de desempenho e escala, concluída em results/17_final_scalability.md.
-- [ ] DOC-01 — documentação final revisada; revisão direcionada dos scripts de conexão e inventário remoto concluídos. Verificação do histórico Git e publicação ainda pendentes (results/20_release_review.md).
+- [ ] DOC-01 — documentação final revisada e verificação direcionada do histórico Git concluída sem ocorrências; falta apenas confirmar publicação pública (results/20_release_review.md).
 
 O repositório deve permanecer privado até revisão e validação final. Não armazenar senhas, tokens ou arquivos .env versionados. O prazo de candidatura é 18/12/2026; o orçamento inicial de 90 minutos é uma referência de escopo, não uma garantia. O TCC tem prioridade e a candidatura não depende da conclusão do projeto.
 
