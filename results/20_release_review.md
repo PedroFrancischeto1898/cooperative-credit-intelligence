@@ -30,3 +30,8 @@ A leitura da árvore versionada identificou ajustes de documentação, seleção
 ## Reprodução final — 17/12/2026
 
 O autor sincronizou main em ac9e2bd, verificou o diretório de trabalho limpo e confirmou que as regras locais de exclusão dos JSONs estão contempladas no .gitignore versionado. Após corrigir a seleção da base no pgAdmin, inicializou a base isolada e executou com sucesso a interface de carga, auditoria e exportação; os 14 testes unitários passaram na versão final. Ver [21_final_reproduction.md](21_final_reproduction.md). As pendências históricas relativas à execução da interface estão resolvidas. Não houve nova varredura exaustiva do histórico nem revisão dos JSONs brutos; estes permanecem locais, sem impedir a publicação das sínteses. A mudança de visibilidade ainda não foi confirmada.
+
+
+## Publicação e encerramento — 17/12/2026
+
+O autor confirmou a mudança de visibilidade do repositório para público; a consulta à API do GitHub confirmou private=false e visibility=public, com main em df616febfcc578ad10901d0a659653571a3f55a3. DOC-01 concluída. Os registros anteriores preservam o estado de cada etapa. Relatórios brutos e exportações permanecem locais; nenhuma nova execução ou alteração de algoritmos foi realizada. A triagem de segurança continua de natureza heurística. Repositório: https://github.com/PedroFrancischeto1898/cooperative-credit-intelligence.
