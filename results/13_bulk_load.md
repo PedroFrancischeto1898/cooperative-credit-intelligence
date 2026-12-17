@@ -22,3 +22,14 @@ Portfolio totals (BRL): principal 4360955.00; scheduled 5063467.62; paid 3730492
 Conclusion: integration checks passed for the evaluated cases. This is local execution evidence, not an exhaustive correctness proof. Concurrency, remaining regression checks and performance measurements remain pending. No merge authorized.
 
 Next: `python tests/02_concurrency.py --database cooperative_credit_bulk_test_2`.
+
+## Operational concurrency regression — passed
+
+17/12/2026 — local terminal output reported by the author for `python tests/02_concurrency.py --database cooperative_credit_bulk_test_2`.
+
+- PASS 01: concurrent write blocked by first transaction.
+- PASS 02: excess concurrent payment rejected at commit.
+- PASS 03: only first payment persisted; failed transaction rolled back.
+- SUCCESS: 3 concurrency checks passed; fixture cleaned up.
+
+The optimized database retained the original operational concurrency protection in the tested scenario. This does not establish correctness for every concurrent interleaving. Remaining analytic/mathematical regression and performance measurements are pending; main remains unchanged.
