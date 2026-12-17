@@ -1,7 +1,10 @@
-"""Profile the original VAL-02 load without changing validation or planner settings.
+"""Profile VAL-02 load, isolating the effect of pre-validation ANALYZE.
 
-Run from repository root: python -m src.profile_load --members 1000
-Creates a new isolated database; never deletes or overwrites existing data.
+Run from repository root (sequentially, on the same machine):
+    python -m src.profile_load --members 1000 --mode baseline --run 1
+    python -m src.profile_load --members 1000 --mode analyze --run 1
+Each run creates a new isolated database and report. No existing data is deleted.
+The loader, validation algorithms, indexes and transaction isolation are unchanged.
 """
 import argparse
 import json
@@ -17,22 +20,18 @@ from src.generate_data import TABLES, generate, load
 
 
 class ProfileConnection:
-    """Observe the existing loader's validation boundary, without changing SQL."""
-    def __init__(self, conn):
+    """Observe the original loader, optionally analyzing just before validation."""
+    def __init__(self, conn, mode):
         self.conn = conn
+        self.mode = mode
         self.started = perf_counter()
         self.metrics = {}
 
     def cursor(self, *args, **kwargs):
         return self.conn.cursor(*args, **kwargs)
 
-    def execute(self, query, *args, **kwargs):
-        if query != "SET CONSTRAINTS ALL IMMEDIATE":
-            return self.conn.execute(query, *args, **kwargs)
-
-        self.metrics["insertion_seconds"] = perf_counter() - self.started
-        # Read planner catalog estimates, without ANALYZE or EXPLAIN.
-        self.metrics["planner_catalog_before_validation"] = [
+    def catalog(self):
+        return [
             {"relation": name, "estimated_tuples": tuples, "pages": pages}
             for name, tuples, pages in self.conn.execute("""
                 SELECT c.relname, c.reltuples, c.relpages
@@ -41,12 +40,32 @@ class ProfileConnection:
                 ORDER BY c.relname
             """).fetchall()
         ]
+    def execute(self, query, *args, **kwargs):
+        if query != "SET CONSTRAINTS ALL IMMEDIATE":
+            return self.conn.execute(query, *args, **kwargs)
+
+        self.metrics["insertion_seconds"] = perf_counter() - self.started
         print(f"INSERTION: {self.metrics['insertion_seconds']:.3f} s", flush=True)
+        self.metrics["planner_catalog_before_intervention"] = self.catalog()
+        self.metrics["analyze_seconds"] = 0.0
+        if self.mode == "analyze":
+            print("ANALYZE before validation (same transaction)...", flush=True)
+            started = perf_counter()
+            self.conn.execute("ANALYZE " + ", ".join("public." + t for t in TABLES))
+            self.metrics["analyze_seconds"] = perf_counter() - started
+        self.metrics["planner_catalog_before_validation"] = self.catalog()
+        print(f"ANALYZE: {self.metrics['analyze_seconds']:.3f} s", flush=True)
         print("Starting original deferred validation (all triggers enabled)...", flush=True)
         started = perf_counter()
         result = self.conn.execute(query, *args, **kwargs)
         self.metrics["deferred_validation_seconds"] = perf_counter() - started
         print(f"VALIDATION: {self.metrics['deferred_validation_seconds']:.3f} s", flush=True)
+        self.metrics["analyze_plus_validation_seconds"] = (
+            self.metrics["analyze_seconds"] + self.metrics["deferred_validation_seconds"]
+        )
+        self.metrics["insertion_plus_analyze_plus_validation_seconds"] = (
+            self.metrics["insertion_seconds"] + self.metrics["analyze_plus_validation_seconds"]
+        )
 
         # The view reports calls in this transaction, without waiting for commit.
         self.metrics["functions"] = [
@@ -65,8 +84,16 @@ class ProfileConnection:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--members", type=int, choices=(100, 1000, 10000), default=1000)
+    parser.add_argument("--mode", choices=("baseline", "analyze"), default="baseline")
+    parser.add_argument("--run", type=int, default=1)
     args = parser.parse_args()
-    database = f"cooperative_credit_profile_{args.members}"
+    if not 1 <= args.run <= 999:
+        parser.error("--run must be between 1 and 999")
+    suffix = f"{args.members}_{args.mode}_{args.run}"
+    database = f"cooperative_credit_profile_{suffix}"
+    destination = ROOT / "results" / f"profile_load_{suffix}.json"
+    if destination.exists():
+        parser.error(f"Report already exists: {destination}; select another --run")
     config = {
         "host": input("PostgreSQL host [localhost]: ").strip() or "localhost",
         "port": input("Port [5432]: ").strip() or "5432",
@@ -92,7 +119,7 @@ def main():
             conn.execute("SET LOCAL track_functions = 'pl'")
             create_candidates(conn)
             print("Loading original dataset; candidate indexes present.", flush=True)
-            observer = ProfileConnection(conn)
+            observer = ProfileConnection(conn, args.mode)
             counts = load(observer, dataset)
             metrics = observer.metrics
             if "functions" not in metrics:
@@ -109,16 +136,18 @@ def main():
         # Keep the isolated database indexed for follow-up query-plan diagnosis.
         report = {
             "database": database, "members": args.members, "seed": 42,
+            "mode": args.mode, "run": args.run,
             "row_counts": counts, "environment": environment,
             "expected_calls": expected, "observed_calls_match": matches,
             "profiling": metrics,
         }
-    destination = ROOT / "results" / f"profile_load_{args.members}.json"
-    destination.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    with destination.open("x", encoding="utf-8") as output:
+        json.dump(report, output, indent=2)
     print("\nFUNCTION PROFILE (self time excludes other tracked functions):")
     for row in metrics["functions"]:
         print(f"  {row['name']}: {row['calls']} calls; "
               f"self={row['self_ms']:.3f} ms; total={row['total_ms']:.3f} ms")
+    print(f"ANALYZE + validation: {metrics['analyze_plus_validation_seconds']:.3f} s")
     print(f"Expected call counts match: {matches}")
     print(f"Report: {destination}")
     if not matches:
