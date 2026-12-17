@@ -12,24 +12,26 @@ CHECK_NAMES = (
 )
 
 
-def validation_queries(source):
-    """Extract the five SELECT INTO bad statements from the project SQL.
+def validation_queries(source, names=CHECK_NAMES):
+    """Extract the named SELECT INTO bad statements from the project SQL.
 
     This is not a general SQL parser. Fail if the known audit layout changes;
     remove only the PL/pgSQL INTO target, keeping LIMIT and all predicates.
     """
     pattern = r"(?im)^\s*SELECT\s+([\w.]+)\s+INTO\s+bad\s*\n([\s\S]*?)\bLIMIT\s+1\s*;"
     matches = re.findall(pattern, source)
-    if len(matches) != len(CHECK_NAMES) or len(re.findall(r"\bINTO\s+bad\b", source, re.I)) != len(CHECK_NAMES):
+    if len(matches) != len(names) or len(re.findall(r"\bINTO\s+bad\b", source, re.I)) != len(names):
         raise ValueError("Unexpected bulk validation SQL structure")
-    return dict(zip(CHECK_NAMES, (
+    return dict(zip(names, (
         f"SELECT {column}\n{body}LIMIT 1" for column, body in matches
     )))
 
 
-def validation_plans(conn):
+def validation_plans(conn, source=None, names=CHECK_NAMES):
     """Replay exact SELECTs post-commit; not the original nested PL/pgSQL plans."""
-    queries = validation_queries(VALIDATION_SQL.read_text(encoding="utf-8"))
+    if source is None:
+        source = VALIDATION_SQL.read_text(encoding="utf-8")
+    queries = validation_queries(source, names)
     return {
         name: conn.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + query).fetchone()[0][0]
         for name, query in queries.items()
