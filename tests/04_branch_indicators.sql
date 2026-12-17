@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 04 | Q-02 validation (test)
+-- PURPOSE: Verify branch counts, financial totals, ratios and empty branches.
+-- REQUIRES: 04 (and its prerequisites).
+-- ============================================================================
+
 -- Q-02: run after the schema, integrity and both analytical functions.
 -- All test records are rolled back; identity sequences may advance.
 BEGIN ISOLATION LEVEL READ COMMITTED;

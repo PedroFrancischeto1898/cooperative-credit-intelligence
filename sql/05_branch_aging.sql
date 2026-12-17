@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 05 | Q-03
+-- PURPOSE: Classify overdue installments into five aging bands by originating branch.
+-- REQUIRES: 03 (and its prerequisites).
+-- ============================================================================
+
 -- Q-03: five managerial aging bands, approved 2026-12-16.
 -- One row per registered branch and band, including empty bands.
 -- Share is a fraction of the branch's total overdue amount (NULL if zero).

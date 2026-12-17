@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 03 | Q-01
+-- PURPOSE: Build a date-parameterized installment balance and status snapshot.
+-- REQUIRES: 01 and 02.
+-- ============================================================================
+
 -- Q-01: one row per installment of a loan contracted by the reference date.
 -- The synthetic payment history ends on 2026-12-01. Later dates are not
 -- evidence of actual later payment behavior. Use finite, non-null dates.

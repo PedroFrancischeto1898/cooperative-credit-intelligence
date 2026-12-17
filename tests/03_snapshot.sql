@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 03 | Q-01 validation (test)
+-- PURPOSE: Validate snapshot grain, balances and temporal boundaries.
+-- REQUIRES: 01, 02 and 03.
+-- ============================================================================
+
 -- Q-01: run after 01_schema, 02_integrity and 03_installment_snapshot.
 -- The fixture is rolled back; identity sequences may advance.
 BEGIN ISOLATION LEVEL READ COMMITTED;

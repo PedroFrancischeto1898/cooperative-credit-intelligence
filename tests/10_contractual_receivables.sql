@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 10 | Q-08 validation (test)
+-- PURPOSE: Reconcile projected balances and historical receipts; test timing and prepayments.
+-- REQUIRES: 03, 04 and 10.
+-- ============================================================================
+
 -- Script 10 / Q-08. Requires schema, integrity, Q-01 and script 10.
 -- All fixture rows are rolled back; identity sequences may advance.
 BEGIN ISOLATION LEVEL READ COMMITTED;

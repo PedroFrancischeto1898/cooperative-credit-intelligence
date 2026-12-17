@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 02 | Transactional integrity
+-- PURPOSE: Install financial locking and validation triggers.
+-- REQUIRES: 01; run before loading synthetic data.
+-- ============================================================================
+
 -- Install once after 01_schema.sql, before loading data.
 -- Designed for READ COMMITTED. Deferred checks inspect final transaction state.
 -- Lock affected payment, installment and loan rows before child mutations.

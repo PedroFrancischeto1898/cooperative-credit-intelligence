@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 05 | Q-03 validation (test)
+-- PURPOSE: Check aging boundaries, shares and reconciliation with branch indicators.
+-- REQUIRES: 03, 04 and 05.
+-- ============================================================================
+
 -- Q-03. Run after analytical functions 03, 04 and 05.
 -- Fixture records are rolled back; identity sequences may advance.
 BEGIN ISOLATION LEVEL READ COMMITTED;

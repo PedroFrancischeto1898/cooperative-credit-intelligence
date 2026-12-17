@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 06 | Q-04 validation (test)
+-- PURPOSE: Verify borrower aggregation, reconciliation, independent ranks and ties.
+-- REQUIRES: 03, 04 and 06.
+-- ============================================================================
+
 -- Q-04: execute after schema, integrity and analytical functions 03-06.
 -- Fixture rows are rolled back; identity sequences may advance.
 BEGIN ISOLATION LEVEL READ COMMITTED;

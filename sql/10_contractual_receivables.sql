@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 10 | Q-08
+-- PURPOSE: Project remaining contractual receipts and aggregate historical actual receipts by month.
+-- REQUIRES: 03 (and its prerequisites); 08 and 09 are reserved for Q-06 and Q-07.
+-- ============================================================================
+
 -- Q-08: contractual receivables of loans existing at the reference date.
 -- OVERDUE and DUE_TODAY are separate undated buckets (month_start NULL).
 -- FUTURE uses the original due month, including the remainder of the cutoff month.

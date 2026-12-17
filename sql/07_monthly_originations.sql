@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 07 | Q-05
+-- PURPOSE: Aggregate new loan counts and principal by calendar month and originating branch.
+-- REQUIRES: 01; synthetic data needed for populated portfolio results.
+-- ============================================================================
+
 -- Q-05: one row per registered branch and calendar month.
 -- Explicit inclusive date interval; partial months must not be compared as full months.
 -- Zero-activity months are retained. No installment join: each loan counts once.

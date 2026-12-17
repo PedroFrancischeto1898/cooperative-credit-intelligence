@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 06 | Q-04
+-- PURPOSE: Aggregate overdue borrowers and assign independent amount and age ranks.
+-- REQUIRES: 03 (and its prerequisites).
+-- ============================================================================
+
 -- Q-04: one row per borrower with a positive overdue balance.
 -- Aggregate the entire eligible portfolio before filtering overdue borrowers.
 -- Current branch is operational contact context, not historical loan origin.

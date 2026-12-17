@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 07 | Q-05 validation (test)
+-- PURPOSE: Check monthly grain, principal, counts, zero months and date boundaries.
+-- REQUIRES: 01, 02 and 07.
+-- ============================================================================
+
 -- Script 07 / Q-05. Requires schema, integrity and monthly_originations().
 -- Tests use an isolated fixture; ROLLBACK removes rows, not sequence increments.
 BEGIN ISOLATION LEVEL READ COMMITTED;

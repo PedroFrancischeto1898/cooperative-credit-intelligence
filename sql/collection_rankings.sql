@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 06 | Q-04 exploration (auxiliary)
+-- PURPOSE: Order overdue borrowers by five independent collection criteria.
+-- REQUIRES: 06; read-only.
+-- ============================================================================
+
 -- Ranking by amount
 SELECT *
 FROM collection_priorities('2026-12-01')

@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 02 | Integrity validation (test)
+-- PURPOSE: Exercise valid and invalid financial writes and rollback.
+-- REQUIRES: 01 and 02; run after integrity installation.
+-- ============================================================================
+
 -- Run in cooperative_credit after 01_schema.sql and 02_integrity.sql.
 -- Isolated fixture; rows are rolled back, although identity sequences advance.
 -- SET CONSTRAINTS forces the deferred checks at each test boundary.

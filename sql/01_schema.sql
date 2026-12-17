@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 01 | Database schema
+-- PURPOSE: Create the seven relational tables, keys and native constraints.
+-- REQUIRES: 00; connect to cooperative_credit.
+-- ============================================================================
+
 -- Cooperative Credit Intelligence
 -- D-002 to D-006: structural integrity (PostgreSQL).
 -- Run once in the cooperative_credit database, before the trigger script.

@@ -1,3 +1,10 @@
+-- ============================================================================
+-- PROJECT: Cooperative Credit Intelligence
+-- BUILD ORDER: 04 | Q-02
+-- PURPOSE: Aggregate financial indicators by originating branch.
+-- REQUIRES: 03 (and its prerequisites).
+-- ============================================================================
+
 -- Q-02: one row per registered branch, using Q-01 as the financial source.
 -- Historical amounts follow the originating branch, not the member's current branch.
 -- Branch catalog has no creation date; inactive branches are retained with zero totals.
