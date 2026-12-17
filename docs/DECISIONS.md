@@ -51,6 +51,15 @@ Consolidação das escolhas aprovadas durante a implementação: cinco faixas de
 
 Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por parcela, 04 Q-02 agência, 05 Q-03 aging, 06 Q-04 cobrança, 07 Q-05 concessões mensais, 08 Q-06 modalidades, 09 Q-07 sistemas, 10 Q-08 recebimentos. A criação inicial do banco é etapa 00.
 
+## Limites de implementação e interpretação
+
+- O modelo operacional é compatível com BCNF sob as dependências funcionais assumidas: branch_id e branch_code identificam uma agência; member_id identifica um associado; product_id e name identificam uma modalidade; loan_id identifica um contrato; installment_id e (loan_id, installment_number) identificam uma parcela; payment_id identifica um pagamento; (payment_id, installment_id) identifica uma alocação. Não se pressupõem outras dependências entre atributos não-chave.
+- A geração matemática do cronograma é responsabilidade de src/amortization.py. Os triggers verificam invariantes estruturais e financeiros (quantidade e numeração de parcelas, soma do principal, compatibilidade de datas e titularidade, soma das alocações e limite por parcela); não recalculam juros SAC/Price, não verificam mensalidade exata de todos os vencimentos nem impedem alterações contratuais que preservem esses invariantes. A carteira sintética é criada pelo gerador; modificações manuais fora desse fluxo podem produzir cronogramas incompatíveis com as condições contratuais.
+- As consultas com data de referência filtram contratos e pagamentos por suas datas registradas, mas utilizam as condições contratuais e os cadastros atualmente armazenados. Não há versionamento temporal, histórico de alterações ou reconstrução de estados anteriores após edições retroativas. A análise pressupõe cronograma fixo e agência de origem preservada. Catálogos podem aparecer em períodos anteriores com valores zero. A agência atual do associado tem finalidade operacional.
+- A geração agrupa eventos por associado e data; pagamentos com múltiplas alocações são possíveis, não garantidos para toda semente ou tamanho de carteira. A referência sintética encerra o histórico observado; datas posteriores não representam pagamentos observados adicionais.
+- Na camada BI, somar valores monetários aditivos apenas entre grupos disjuntos na mesma referência. Recalcular a proporção vencida em aberto como razão entre somas do numerador e do denominador; não somar nem tirar média simples das proporções. Contagens distintas de associados não são aditivas entre modalidades, sistemas ou meses. Médias por contrato devem usar seus denominadores adequados.
+- As validações locais confirmadas não constituem cobertura exaustiva, auditoria independente de reprodutibilidade ou medição de desempenho. Mantêm-se as etapas pendentes abaixo.
+
 ## Plano e estado
 - [x] PLAN-01 — requisitos e regras de negócio.
 - [x] PLAN-02 — modelagem e integridade.

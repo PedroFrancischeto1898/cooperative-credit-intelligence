@@ -66,10 +66,9 @@ def generate(seed=42, member_count=100):
                     if paid <= REFERENCE_DATE:
                         events[member, paid].append((index, amount))
 
-    # Guaranteed multi-installment payment: reserve two unpaid installments
-    # of the same borrower if available; otherwise combine two existing
-    # payment events only when their dates are already equal (grouping above).
-    # No artificial reassignment of payment dates is needed.
+    # Group payment events with the same borrower and date. This can produce
+    # multi-installment payments without changing payment dates. Their presence
+    # and count depend on the generated portfolio; they are not guaranteed.
     payments = tuple((m, paid, tuple(allocations))
                      for (m, paid), allocations in sorted(events.items()))
     return branches, tuple(members), tuple(loans), tuple(installments), payments
