@@ -28,6 +28,23 @@ Datas padrão: início 2024-01-01, referência 2026-12-01 (inclusive para pagame
 
 Os nove primeiros arquivos são saídas analíticas; os quatro restantes permitem construir relações, filtros e medidas sobre a granularidade de parcela/contrato. Catálogos são atuais, não versionados. Use branch_id/originating_branch_id para origem do contrato; current_branch_id é a agência atual do associado. Não misturar as duas semânticas. Não relacionar diretamente várias tabelas de fatos por chaves repetidas; usar dimensões e filtros com cardinalidade e direção explícitas. Evitar somar snapshots ou agregações distintas da mesma carteira. Taxas consolidadas = soma do numerador / soma do denominador, e contagens distintas e médias devem respeitar granularidade e contexto. O histórico de recebimentos agregado por agência não permite análise retroativa por modalidade sem dados adicionais. Não interpretar fluxo contratual como previsão.
 
-## Validação pendente
+## Validação e importação no Power BI
 
-Executar no ambiente do autor; comparar as contagens, chaves, totais monetários e proporções com results/12_reproducibility.md; repetir exportação para outro diretório e conferir igualdade dos CSVs na mesma base e parâmetros. Importação CSV no BI e conexão PostgreSQL direta são etapas distintas e permanecem pendentes até teste efetivo. Para Excel/Power Query, importar com localidade compatível com ponto decimal e datas ISO, em vez de abrir por duplo clique.
+Exportação validada: 13 CSVs, 2.935 linhas, igualdade dos pares SHA-256 e reconciliação financeira (results/18_csv_export.md). A conexão PostgreSQL em modo Importar e a importação CSV foram verificadas localmente para branch_indicators (results/19_power_bi_integration.md).
+
+### PostgreSQL
+
+No Power BI Desktop, Obter dados > Banco de dados PostgreSQL. Servidor localhost:5432, banco cooperative_credit, modo Importar e credenciais locais. Nas opções avançadas, usar a consulta:
+
+```sql
+SELECT * FROM public.branch_indicators(CAST('2026-12-01' AS DATE))
+```
+
+### CSV
+
+1. Obter dados > Texto/CSV > branch_indicators.csv. Origem 65001 (UTF-8), delimitador vírgula, sem detecção automática de tipos.
+2. Transformar Dados. Promover cabeçalhos se necessário; remover etapas automáticas que interpretem números com localidade incompatível antes da conversão explícita.
+3. Sobre os valores textuais originais, converter contracted_principal, contracted_installment_amount, paid_amount, outstanding_amount, matured_amount e overdue_amount para Número decimal fixo, usando localidade Inglês (Estados Unidos). Converter overdue_ratio para Número decimal com a mesma localidade; reference_date para Data, branch_id, loan_count e borrower_count para inteiro; manter branch_code e branch_name como texto.
+4. Conferir as quatro agências, os valores e proporções; Fechar e Aplicar. A localidade de conversão não altera moeda ou idioma de apresentação. Para outros CSVs, respeitar granularidade e tipos próprios de cada tabela.
+
+A evidência cobre uma função e um CSV no Power BI Desktop, não DirectQuery, atualização agendada, importação de todos os CSVs ou validação de um modelo semântico final. Não foi confirmada a gravação do PBIX. Para Excel/Power Query, usar importação com localidade compatível, em vez de abrir CSV por duplo clique.

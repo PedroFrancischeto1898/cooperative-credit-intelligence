@@ -89,8 +89,20 @@ python -m src.profile_stream --members 100000 --batch-size 1000 --run 1 --valida
 
 O comando inclui passes de diagnóstico além do tempo do pipeline informado. Não execute novamente em banco de perfil existente; escolha outro run.
 
+## Exportação e integração BI
+
+```powershell
+python -m src.export_bi
+```
+
+A exportação usa o banco existente, transação somente leitura com snapshot comum, CSV UTF-8 e valores decimais com ponto. Não sobrescreve o diretório de destino. No Power Query, desative a detecção automática de tipos e converta os valores monetários para número decimal fixo e proporções para número decimal, usando a localidade Inglês (Estados Unidos) para interpretar o ponto decimal. A apresentação pode permanecer em português do Brasil.
+
+- [Contrato de exportação e instruções Power BI](docs/EXPORTS.md)
+- [Validação dos 13 CSVs](results/18_csv_export.md)
+- [Teste de interoperabilidade](results/19_power_bi_integration.md)
+
 ## Estado e limites
 
-Núcleo SQL/Python e avaliação de escala concluídos. Exportação CSV e integração efetiva com Power BI permanecem pendentes; não são funcionalidades validadas deste repositório. Sem dados reais, risco preditivo, juros moratórios, renegociação ou histórico de edições retroativas. A matemática SAC/Price é garantida pelo gerador testado, não recalculada pelos triggers; escritas diretas fora do fluxo podem violar a coerência matemática. O projeto não é um sistema bancário de produção. A carga em massa não se aplica a banco operacional concorrente.
+Núcleo SQL/Python, avaliação de escala, exportação CSV e teste de interoperabilidade com Power BI concluídos. A exportação de 13 arquivos foi validada por reprodução e reconciliação financeira; a função branch_indicators foi carregada no Power BI por conexão PostgreSQL (modo Importar) e por CSV com tipagem explícita. Não foram testados DirectQuery, atualização agendada nem a importação de todos os arquivos no Power BI. O dashboard é objeto de projeto separado. Sem dados reais, risco preditivo, juros moratórios, renegociação ou histórico de edições retroativas. A matemática SAC/Price é garantida pelo gerador testado, não recalculada pelos triggers; escritas diretas fora do fluxo podem violar a coerência matemática. O projeto não é um sistema bancário de produção. A carga em massa não se aplica a banco operacional concorrente.
 
 [Decisões e limitações](docs/DECISIONS.md) · [Evidências de testes](results/) · [Licença](LICENSE)

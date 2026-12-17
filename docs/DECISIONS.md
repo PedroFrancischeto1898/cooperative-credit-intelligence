@@ -75,7 +75,7 @@ Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por 
 - As consultas com data de referência filtram contratos e pagamentos por suas datas registradas, mas utilizam as condições contratuais e os cadastros atualmente armazenados. Não há versionamento temporal, histórico de alterações ou reconstrução de estados anteriores após edições retroativas. A análise pressupõe cronograma fixo e agência de origem preservada. Catálogos podem aparecer em períodos anteriores com valores zero. A agência atual do associado tem finalidade operacional.
 - A geração agrupa eventos por associado e data; pagamentos com múltiplas alocações são possíveis, não garantidos para toda semente ou tamanho de carteira. A referência sintética encerra o histórico observado; datas posteriores não representam pagamentos observados adicionais.
 - Na camada BI, somar valores monetários aditivos apenas entre grupos disjuntos na mesma referência. Recalcular a proporção vencida em aberto como razão entre somas do numerador e do denominador; não somar nem tirar média simples das proporções. Contagens distintas de associados não são aditivas entre modalidades, sistemas ou meses. Médias por contrato devem usar seus denominadores adequados.
-- As validações locais confirmadas não constituem cobertura exaustiva, auditoria independente de reprodutibilidade ou medição de desempenho. Mantêm-se as etapas pendentes abaixo.
+- As validações locais confirmadas não constituem cobertura exaustiva nem garantia de desempenho em outros ambientes. Evidências de reprodução, escala e interoperabilidade estão registradas em results/. Mantêm-se as etapas pendentes abaixo.
 
 ## Plano e estado
 - [x] PLAN-01 — requisitos e regras de negócio.
@@ -86,7 +86,7 @@ Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por 
 - [x] IMP-01.4 — esquema das sete tabelas, restrições, triggers e transações; testes locais aprovados.
 - [x] IMP-01.5 — algoritmos SAC/Price e geração sintética implementados e executados localmente; auditoria de reprodutibilidade aprovada para os parâmetros originais (VAL-01.1).
 - [x] IMP-02.1 — oito consultas analíticas implementadas e validadas localmente.
-- [ ] IMP-02.2 — exportações reproduzíveis e integração com Power BI.
+- [x] IMP-02.2 — exportação reproduzível dos 13 CSVs e interoperabilidade Power BI validada em modo Importar (PostgreSQL e CSV para branch_indicators); evidências em results/18_csv_export.md e results/19_power_bi_integration.md.
 - [x] VAL-01 — testes implementados de integridade, matemática, rollback, concorrência e indicadores (67/67 conforme confirmações locais; evidências em results/).
 - [x] VAL-01.1 — auditoria de reprodutibilidade: duas gerações iguais, 5.920 registros correspondentes nas sete tabelas e indicadores por agência reconciliados independentemente em Python; evidência local em results/12_reproducibility.md.
 - [x] VAL-02 — avaliação de desempenho e escala, concluída em results/17_final_scalability.md.
@@ -180,3 +180,8 @@ Experimento de 100000 associados concluído: 5403182 registros, 100 lotes, audit
 
 ## D-015 — Consolidação do núcleo SQL/Python (17/12/2026)
 Encerrada a otimização conforme D-014, com autorização do autor para concluir e integrar a branch. A entrada recomendada src/load_portfolio.py chama o carregador stream/combined já testado, preservando as rotinas anteriores para reprodução e auditoria independente; nenhum algoritmo financeiro, invariante, consulta analítica ou mecanismo de concorrência alterado. Os cinco índices do perfil ficam em script opcional sql/create_profile_indexes.sql para reproduzir o ambiente experimental; não afirmar benefício individual sem ensaio específico. README atualizado com instalação, execução, resultados, hipóteses e limitações. A regressão D-013 e o perfil de 100000 foram executados pelo autor antes desta consolidação; a nova interface CLI ainda não foi executada localmente. Exportação CSV, integração Power BI, e revisão de publicação pública permanecem fora desta consolidação; repositório continua privado. Preservar histórico da branch, sem force-push ou remoção de dados.
+
+
+## Registro de encerramento da IMP-02.2 (17/12/2026)
+
+Exportador src/export_bi.py executado pelo autor na carteira de referência: 13 CSVs, duas exportações iguais por SHA-256 e reconciliação registrada em results/18_csv_export.md. Teste local de interoperabilidade confirmado por capturas de tela: branch_indicators via PostgreSQL no modo Importar e via CSV com conversão explícita de tipos e localidade. Ambas as tabelas carregadas no modelo Power BI Desktop. Ver results/19_power_bi_integration.md e docs/EXPORTS.md. Não altera regras de negócio, não valida DirectQuery nem modelo BI final. DOC-01 permanece pendente.
