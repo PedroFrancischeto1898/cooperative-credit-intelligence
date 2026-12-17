@@ -84,11 +84,11 @@ Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por 
 - [x] IMP-01.2 — banco cooperative_credit criado (confirmado pelo autor).
 - [x] IMP-01.3 — estruturação inicial do repositório; diretórios de exportação final ainda sujeitos à etapa IMP-02.
 - [x] IMP-01.4 — esquema das sete tabelas, restrições, triggers e transações; testes locais aprovados.
-- [x] IMP-01.5 — algoritmos SAC/Price e geração sintética implementados e executados localmente; auditoria independente de reprodutibilidade ainda pendente.
+- [x] IMP-01.5 — algoritmos SAC/Price e geração sintética implementados e executados localmente; auditoria de reprodutibilidade aprovada para os parâmetros originais (VAL-01.1).
 - [x] IMP-02.1 — oito consultas analíticas implementadas e validadas localmente.
 - [ ] IMP-02.2 — exportações reproduzíveis e integração com Power BI.
 - [x] VAL-01 — testes implementados de integridade, matemática, rollback, concorrência e indicadores (67/67 conforme confirmações locais; evidências em results/).
-- [ ] VAL-01.1 — auditoria de reprodutibilidade da base sintética e reconciliação independente.
+- [x] VAL-01.1 — auditoria de reprodutibilidade: duas gerações iguais, 5.920 registros correspondentes nas sete tabelas e indicadores por agência reconciliados independentemente em Python; evidência local em results/12_reproducibility.md.
 - [ ] VAL-02 — avaliação de desempenho.
 - [ ] DOC-01 — documentação de execução, resultados, limitações, revisão de credenciais e publicação.
 
