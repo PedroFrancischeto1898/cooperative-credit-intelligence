@@ -38,14 +38,21 @@ def assert_empty(conn):
     _check_trigger_state(conn)
 
 
-def reject(conn, label, data, prefix):
+def reject(conn, label, data, prefix=None, *, constraint_name=None):
+    if (prefix is None) == (constraint_name is None):
+        raise ValueError("Specify exactly one expected error identifier")
     # Catch outside the loader's internal savepoint, then check within
     # the same outer transaction that no rows or trigger changes survived.
     with conn.transaction():
         try:
             load(conn, data)
         except CheckViolation as exc:
-            if not str(exc).startswith(prefix):
+            if constraint_name is not None:
+                # Native PostgreSQL error messages depend on lc_messages.
+                # The structured constraint identifier does not.
+                if exc.diag.constraint_name != constraint_name:
+                    raise
+            elif not exc.diag.message_primary.startswith(prefix):
                 raise
         else:
             raise AssertionError(f"Accepted invalid dataset: {label}")
@@ -94,7 +101,7 @@ def main():
         reject(conn, "native CHECK",
                changed(base, 3, (installments[0][:3] + (Decimal("-500"), Decimal("0")),
                                  installments[1])),
-               'new row for relation "installments" violates check constraint')
+               constraint_name="installments_principal_amount_check")
 
         # Successful load after several sequence advances/rollbacks.
         dataset = generate(42, 100)
