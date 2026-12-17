@@ -1,4 +1,5 @@
 """Run against the local project database; test records are cleaned up."""
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from getpass import getpass
@@ -10,10 +11,13 @@ from psycopg.errors import CheckViolation
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--database', default='cooperative_credit')
+    args = parser.parse_args()
     config = dict(
         host=input("PostgreSQL host [localhost]: ").strip() or "localhost",
         port=input("Port [5432]: ").strip() or "5432",
-        dbname="cooperative_credit",
+        dbname=args.database,
         user=input("User [postgres]: ").strip() or "postgres",
         password=getpass("PostgreSQL password: "),
         connect_timeout=5,

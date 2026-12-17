@@ -93,3 +93,27 @@ Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por 
 - [ ] DOC-01 — documentação de execução, resultados, limitações, revisão de credenciais e publicação.
 
 O repositório deve permanecer privado até revisão e validação final. Não armazenar senhas, tokens ou arquivos .env versionados. O prazo de candidatura é 18/12/2026; o orçamento inicial de 90 minutos é uma referência de escopo, não uma garantia. O TCC tem prioridade e a candidatura não depende da conclusão do projeto.
+
+
+## D-009 — Carga inicial em massa e validação em conjuntos
+
+Aprovada pelo autor em 17/12/2026 para implementação exclusiva em `perf/val-02`, com merge condicionado à validação dos resultados. Referência experimental anterior: `955a63758a9dda2fdfe3f6e9bcecb6f29c659c81`. VAL-02 permanece pendente até execução e análise dos testes.
+
+**Diagnóstico:** o carregador original executa INSERT/RETURNING por registro e a validação adiada por linha repete agregações sobre o mesmo estado final. Em 10.000 associados foram observados 537.731 registros, 527.723 chamadas de bloqueio financeiro e 885.188 chamadas de verificação. Após ANALYZE, inserção/validação foram 303,90/36,80 s e 439,94/123,66 s em condições não equivalentes; não estabelecem efeito causal.
+
+**Decisão:** usar COPY FROM STDIN nas sete tabelas e validar a carteira completa em conjuntos antes do commit, com SUM, COUNT, MIN/MAX e JOIN. A geração, a modelagem, os invariantes e os triggers operacionais de D-006 não mudam. O algoritmo original permanece em load_original e nos modos baseline/analyze do perfil. O modo bulk é novo. O algoritmo elimina chamadas por linha dos triggers financeiros na inicialização; não promete tempo nem complexidade global linear.
+
+**Fronteira de segurança:** manter a instalação atual, READ COMMITTED, session_replication_role=origin, banco vazio e bloqueios ACCESS EXCLUSIVE. Dentro da mesma transação (ou savepoint quando chamado em uma transação), suspender nominalmente somente financial_lock e financial_validate nas quatro tabelas financeiras, manter financial_no_truncate e triggers internos ativos, executar COPY, SET CONSTRAINTS ALL IMMEDIATE, ANALYZE e sql/validate_bulk.sql. Restaurar e verificar o estado dos triggers antes de sair com sucesso; em caso de falha, reverter dados e DDL. Sem commits intermediários. Requer proprietário das tabelas/administrador; não é uma rotina para cargas concorrentes ou bases existentes. Pressupõe o esquema original íntegro, sem DDL administrativo arbitrário. IDs são reservados nas sequências existentes em lote, sem presumir início em 1; sequências podem avançar após rollback, como no original.
+
+**Manutenção:** a validação global e os triggers operacionais expressam os mesmos invariantes em granularidades diferentes. Mudanças em D-006 exigem revisar ambas e repetir os testes de equivalência. Não se verificam novos invariantes matemáticos de SAC/Price além da fronteira já documentada.
+
+**Fundamentação:** PostgreSQL, [Populating a Database](https://www.postgresql.org/docs/current/populate.html), [COPY](https://www.postgresql.org/docs/current/sql-copy.html), [ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html); Psycopg, [Using COPY TO and COPY FROM](https://www.psycopg.org/psycopg3/docs/basic/copy.html). Processamento em conjuntos evita recomputar o mesmo agregado, e COPY reduz comandos e trocas cliente-servidor.
+
+**Validação antes de merge:**
+
+1. `python -m src.verify_bulk_load --run 1`: base isolada nova, cargas inválidas, rollback, restauração dos triggers, igualdade dos registros/indicadores, teste operacional existente e recusa de sobrescrita. Usar outro run se o banco já existir.
+2. `python tests/02_concurrency.py --database cooperative_credit_bulk_test_1`: repetir teste concorrente na base otimizada; reexecutar testes SQL analíticos e matemáticos antes da integração.
+3. `python -m src.profile_load --members 100 --mode bulk --run 1`, depois 1000 e 10000. Comparar com modo analyze usando os mesmos parâmetros e condições, sem sobrescrever relatórios. Os novos perfis registram tempo até commit; modo bulk também audita os registros após a medição. Espera-se zero chamadas dos cinco mecanismos financeiros por linha durante a carga bulk. Registrar tempos e comportamento de escala, sem inferir ganhos antes dos testes. Repetir nas escalas relevantes se a variabilidade impedir conclusão.
+4. Merge somente após análise dos resultados e aprovação explícita do autor. Branch main e evidências anteriores preservadas.
+
+Estado: implementação experimental; execução PostgreSQL local pendente.

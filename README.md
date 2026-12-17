@@ -9,7 +9,8 @@ Produzir indicadores financeiros consistentes para compreender concessões, rece
 ## Arquitetura
 
 - `src/amortization.py`: cronogramas SAC e Price com Decimal, independentes da persistência.
-- `src/generate_data.py`: geração parametrizada e carga atômica em banco vazio.
+- `src/generate_data.py`: geração parametrizada e carga inicial atômica com COPY; carregador original preservado para VAL-02.
+- `sql/validate_bulk.sql`: auditoria financeira em conjuntos, executada dentro da carga inicial.
 - `sql/01_schema.sql` e `sql/02_integrity.sql`: sete tabelas normalizadas, restrições e triggers transacionais.
 - `sql/03_installment_snapshot.sql`: posição por parcela na data de referência, base para os demais indicadores financeiros.
 - `sql/04_*` a `sql/10_*`: funções analíticas de agência, aging, cobrança, evolução mensal, modalidade, sistema e recebimentos.
@@ -35,7 +36,7 @@ python -m pip install -r requirements.txt
 SELECT * FROM public.branch_indicators(DATE '2026-12-01');
 ```
 
-Não execute novamente scripts de criação de objetos já instalados. O gerador recusa sobrescrever uma base não vazia.
+Não execute novamente scripts de criação de objetos já instalados. O gerador recusa sobrescrever uma base não vazia. A carga inicial otimizada requer o proprietário das tabelas (ou administrador); suspende somente os triggers financeiros personalizados sob bloqueio exclusivo, verifica todos os invariantes e os restaura antes do commit. As restrições nativas permanecem ativas. Implementação experimental VAL-02: veja [decisão D-009](docs/DECISIONS.md#d-009--carga-inicial-em-massa-e-validação-em-conjuntos).
 
 ## Validação e estado
 

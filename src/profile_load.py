@@ -4,7 +4,8 @@ Run from repository root (sequentially, on the same machine):
     python -m src.profile_load --members 1000 --mode baseline --run 1
     python -m src.profile_load --members 1000 --mode analyze --run 1
 Each run creates a new isolated database and report. No existing data is deleted.
-The loader, validation algorithms, indexes and transaction isolation are unchanged.
+The baseline/analyze modes retain the original loader. The bulk mode uses COPY
+and full set-based validation with the same candidate indexes and isolation.
 """
 import argparse
 import json
@@ -16,7 +17,8 @@ import psycopg
 from psycopg import sql
 
 from src.benchmark import ROOT, create_candidates
-from src.generate_data import TABLES, generate, load
+from src.generate_data import TABLES, generate, load, load_original
+from src.audit_data import audit_tables
 
 
 class ProfileConnection:
@@ -84,7 +86,7 @@ class ProfileConnection:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--members", type=int, choices=(100, 1000, 10000), default=1000)
-    parser.add_argument("--mode", choices=("baseline", "analyze"), default="baseline")
+    parser.add_argument("--mode", choices=("baseline", "analyze", "bulk"), default="baseline")
     parser.add_argument("--run", type=int, default=1)
     args = parser.parse_args()
     if not 1 <= args.run <= 999:
@@ -118,12 +120,30 @@ def main():
             conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             conn.execute("SET LOCAL track_functions = 'pl'")
             create_candidates(conn)
-            print("Loading original dataset; candidate indexes present.", flush=True)
-            observer = ProfileConnection(conn, args.mode)
-            counts = load(observer, dataset)
-            metrics = observer.metrics
-            if "functions" not in metrics:
-                raise RuntimeError("Original validation boundary was not observed")
+            print(f"Loading {args.mode} dataset; candidate indexes present.", flush=True)
+            load_started = perf_counter()
+            if args.mode == "bulk":
+                metrics = {}
+                counts = load(conn, dataset, metrics=metrics)
+                metrics["functions"] = [
+                    {"name": name, "calls": calls, "total_ms": total, "self_ms": own,
+                     "mean_self_ms": own / calls if calls else None}
+                    for name, calls, total, own in conn.execute("""
+                        SELECT funcname, calls, total_time, self_time
+                        FROM pg_stat_xact_user_functions
+                        WHERE schemaname = 'public' AND calls > 0
+                        ORDER BY self_time DESC, funcname
+                    """).fetchall()
+                ]
+                for key in ("insertion_seconds", "analyze_seconds", "deferred_validation_seconds",
+                            "trigger_restore_seconds"):
+                    print(f"{key}: {metrics[key]:.3f} s", flush=True)
+            else:
+                observer = ProfileConnection(conn, args.mode)
+                counts = load_original(observer, dataset)
+                metrics = observer.metrics
+                if "functions" not in metrics:
+                    raise RuntimeError("Original validation boundary was not observed")
             expected = {
                 "check_loan": counts["loans"] + counts["installments"],
                 "check_payment": counts["payments"] + counts["payment_allocations"],
@@ -131,8 +151,16 @@ def main():
                 "validate_financial_write": sum(counts[t] for t in TABLES[3:]),
                 "lock_financial_write": sum(counts[t] for t in TABLES[3:]),
             }
+            if args.mode == "bulk":
+                expected = dict.fromkeys(expected, 0)
             actual = {r["name"]: r["calls"] for r in metrics["functions"]}
-            matches = all(actual.get(name) == n for name, n in expected.items())
+            matches = all(actual.get(name, 0) == n for name, n in expected.items())
+        metrics["load_through_commit_seconds"] = perf_counter() - load_started
+        if args.mode == "bulk":
+            # Outside the timed interval; compare every business field/relationship.
+            with conn.transaction():
+                conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                audit_tables(conn, dataset)
         # Keep the isolated database indexed for follow-up query-plan diagnosis.
         report = {
             "database": database, "members": args.members, "seed": 42,
@@ -140,6 +168,7 @@ def main():
             "row_counts": counts, "environment": environment,
             "expected_calls": expected, "observed_calls_match": matches,
             "profiling": metrics,
+            "bulk_row_audit_passed": True if args.mode == "bulk" else None,
         }
     with destination.open("x", encoding="utf-8") as output:
         json.dump(report, output, indent=2)

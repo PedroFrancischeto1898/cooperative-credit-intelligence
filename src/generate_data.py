@@ -10,6 +10,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from getpass import getpass
 from random import Random
+from pathlib import Path
+from time import perf_counter
 
 import psycopg
 
@@ -78,7 +80,7 @@ def insert_rows(conn, statement, rows):
     return [conn.execute(statement, row).fetchone()[0] for row in rows]
 
 
-def load(conn, dataset):
+def load_original(conn, dataset):
     branches, members, loans, installments, payments = dataset
     # Exclusive table locks prevent overlapping loads. No automatic deletion.
     conn.execute("LOCK TABLE " + ", ".join("public." + t for t in TABLES) +
@@ -105,6 +107,141 @@ def load(conn, dataset):
         count += len(allocations)
     conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
     return dict(zip(TABLES, (len(bids), len(mids), len(pids), len(lids), len(iids), len(payments), count)))
+
+
+FINANCIAL_TABLES = TABLES[3:]
+FINANCIAL_TRIGGERS = ("financial_lock", "financial_validate")
+VALIDATION_SQL = Path(__file__).resolve().parents[1] / "sql" / "validate_bulk.sql"
+
+
+def _check_trigger_state(conn, enabled=True):
+    """Fail closed on unexpected trigger configuration in the project schema."""
+    rows = conn.execute("""
+        SELECT c.relname, t.tgname, t.tgenabled, t.tgisinternal
+        FROM pg_trigger t
+        JOIN pg_class c ON c.oid = t.tgrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relname = ANY(%s)
+    """, (list(TABLES),)).fetchall()
+    states = {(table, name): state for table, name, state, internal in rows
+              if not internal}
+    expected = "O" if enabled else "D"
+    for table in FINANCIAL_TABLES:
+        for name in FINANCIAL_TRIGGERS:
+            if states.get((table, name)) != expected:
+                raise RuntimeError(f"Unexpected trigger state: {table}.{name}")
+        if states.get((table, "financial_no_truncate")) != "O":
+            raise RuntimeError(f"Missing or disabled truncate guard on {table}")
+    if any(state not in ("O", "A") for _, _, state, internal in rows if internal):
+        raise RuntimeError("Native constraint triggers must remain enabled")
+
+
+def _set_financial_triggers(conn, enabled):
+    action = "ENABLE" if enabled else "DISABLE"
+    for table in FINANCIAL_TABLES:
+        for trigger in FINANCIAL_TRIGGERS:
+            # Fixed identifiers, not user input. Never DISABLE TRIGGER ALL.
+            conn.execute(f"ALTER TABLE public.{table} {action} TRIGGER {trigger}")
+    _check_trigger_state(conn, enabled)
+
+
+def _reserve_ids(conn, table, column, count):
+    """Advance the existing identity sequence; do not assume it starts at 1."""
+    rows = conn.execute("""
+        SELECT nextval(pg_get_serial_sequence(%s, %s)::regclass)
+        FROM generate_series(1, %s)
+    """, (f"public.{table}", column, count)).fetchall()
+    return sorted(row[0] for row in rows)
+
+
+def _copy_rows(conn, table, columns, rows):
+    # Table and column names are fixed source-code constants.
+    with conn.cursor() as cur:
+        with cur.copy(f"COPY public.{table} ({columns}) FROM STDIN") as copy:
+            for row in rows:
+                copy.write_row(row)
+
+
+def validate_bulk(conn):
+    """Validate all custom financial invariants of the installed schema."""
+    conn.execute(VALIDATION_SQL.read_text(encoding="utf-8"))
+
+
+def load(conn, dataset, *, metrics=None):
+    """Exclusive, atomic initial load; requires the installed project schema.
+
+    The caller must be a table owner (or administrator). Native constraints stay
+    enabled. Only the named financial triggers are suspended, under exclusive
+    locks, and the same financial rules are checked before restoring them.
+    A nested transaction/savepoint protects callers who catch an exception.
+    Identity sequences, like those of the original loader, can advance on rollback.
+    """
+    branches, members, loans, installments, payments = dataset
+    started = perf_counter()
+    with conn.transaction():
+        isolation, role = conn.execute("""
+            SELECT current_setting('transaction_isolation'),
+                   current_setting('session_replication_role')
+        """).fetchone()
+        if isolation != "read committed" or role != "origin":
+            raise RuntimeError("Bulk load requires READ COMMITTED and origin replication role")
+
+        conn.execute("LOCK TABLE " + ", ".join("public." + t for t in TABLES) +
+                     " IN ACCESS EXCLUSIVE MODE")
+        for table in TABLES:
+            if conn.execute("SELECT EXISTS (SELECT 1 FROM public." + table + ")").fetchone()[0]:
+                raise RuntimeError("Database must be empty; refusing to overwrite existing records")
+        _check_trigger_state(conn)
+        _set_financial_triggers(conn, False)
+
+        bids = _reserve_ids(conn, "branches", "branch_id", len(branches))
+        mids = _reserve_ids(conn, "members", "member_id", len(members))
+        pids = _reserve_ids(conn, "credit_products", "product_id", len(PRODUCTS))
+        lids = _reserve_ids(conn, "loans", "loan_id", len(loans))
+        iids = _reserve_ids(conn, "installments", "installment_id", len(installments))
+        payids = _reserve_ids(conn, "payments", "payment_id", len(payments))
+
+        _copy_rows(conn, "branches", "branch_id,branch_code,name,city,state",
+                   ((key, *row) for key, row in zip(bids, branches)))
+        _copy_rows(conn, "members", "member_id,current_branch_id,segment,joined_at",
+                   ((key, bids[b], s, d) for key, (b, s, d) in zip(mids, members)))
+        _copy_rows(conn, "credit_products", "product_id,name,description",
+                   ((key, name, "Synthetic credit product") for key, name in zip(pids, PRODUCTS)))
+        _copy_rows(conn, "loans",
+                   "loan_id,member_id,product_id,originating_branch_id,principal_amount,"
+                   "monthly_interest_rate,term_months,amortization_system,contracted_at",
+                   ((key, mids[m], pids[p], bids[b], *rest)
+                    for key, (m, p, b, *rest) in zip(lids, loans)))
+        _copy_rows(conn, "installments",
+                   "installment_id,loan_id,installment_number,due_date,principal_amount,interest_amount",
+                   ((key, lids[l], *rest) for key, (l, *rest) in zip(iids, installments)))
+        _copy_rows(conn, "payments", "payment_id,member_id,paid_at,amount",
+                   ((key, mids[m], paid, sum(a for _, a in allocations))
+                    for key, (m, paid, allocations) in zip(payids, payments)))
+        _copy_rows(conn, "payment_allocations", "payment_id,installment_id,amount",
+                   ((key, iids[i], amount)
+                    for key, (_, _, allocations) in zip(payids, payments)
+                    for i, amount in allocations))
+        # Also force any native deferred constraints before the custom audit.
+        conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        inserted = perf_counter()
+        conn.execute("ANALYZE " + ", ".join("public." + t for t in TABLES))
+        analyzed = perf_counter()
+        validate_bulk(conn)
+        validated = perf_counter()
+        _set_financial_triggers(conn, True)
+        restored = perf_counter()
+        if metrics is not None:
+            metrics.update(insertion_seconds=inserted - started,
+                           analyze_seconds=analyzed - inserted,
+                           deferred_validation_seconds=validated - analyzed,
+                           trigger_restore_seconds=restored - validated,
+                           analyze_plus_validation_seconds=validated - inserted,
+                           insertion_plus_analyze_plus_validation_seconds=validated - started)
+        # Match the original loader's constraint mode at its return boundary.
+    count = sum(len(allocations) for _, _, allocations in payments)
+    return dict(zip(TABLES, (len(bids), len(mids), len(pids), len(lids),
+                             len(iids), len(payids), count)))
 
 
 def main():
