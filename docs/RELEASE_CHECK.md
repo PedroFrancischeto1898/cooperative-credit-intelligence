@@ -1,6 +1,6 @@
 # Verificação de publicação
 
-A revisão estática de 4dbbeaa identificou ajustes pontuais. Não houve nova execução PostgreSQL pelo revisor. A validação abaixo usa uma base independente e não modifica a carteira principal.
+A revisão estática de 4dbbeaa identificou ajustes pontuais. O autor executou com sucesso o fluxo abaixo em 17/12/2026, sobre o commit ac9e2bd, em uma base independente. Ver [registro de reprodução](../results/21_final_reproduction.md). A execução foi local pelo autor, não pelo revisor. Este roteiro permanece disponível para novas reproduções.
 
 ## 1. Ambiente e base vazia
 
@@ -21,7 +21,7 @@ python -m src.audit_data --database cooperative_credit_release_test_1 --seed 42 
 python -m src.export_bi --database cooperative_credit_release_test_1 --output exports/release_test_1
 ```
 
-Resultado esperado (referência anterior, não nova medição): 14 testes unitários aprovados; 5.920 registros em sete tabelas; auditoria integral e indicadores por agência reconciliados; 13 CSVs e 2.935 linhas no total. Os valores de referência estão em [12](../results/12_reproducibility.md) e [18](../results/18_csv_export.md). Identidades e hashes podem variar entre bases.
+Resultado esperado e confirmado na execução de 17/12/2026: 14 testes unitários aprovados; 5.920 registros em sete tabelas; auditoria integral e indicadores por agência reconciliados; 13 CSVs e 2.935 linhas no total. Os valores de referência estão em [12](../results/12_reproducibility.md) e [18](../results/18_csv_export.md). Identidades e hashes podem variar entre bases.
 
 ## 3. Verificação Git e publicação
 

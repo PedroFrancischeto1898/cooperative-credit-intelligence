@@ -25,3 +25,8 @@ O autor forneceu a saída dos comandos Git: main sincronizada com origin/main em
 ## Revisão estática independente — base 4dbbeaa
 
 A leitura da árvore versionada identificou ajustes de documentação, seleção do banco de perfil, mensagens de benchmark e proteção de relatórios locais, sem necessidade de alterar as regras financeiras ou os algoritmos. O estado corrente e a verificação de publicação estão em docs/RELEASE_CHECK.md e results/README.md. A revisão estática não substitui a execução local da interface final nem a inspeção de relatórios brutos. A publicação ainda não foi confirmada.
+
+
+## Reprodução final — 17/12/2026
+
+O autor sincronizou main em ac9e2bd, verificou o diretório de trabalho limpo e confirmou que as regras locais de exclusão dos JSONs estão contempladas no .gitignore versionado. Após corrigir a seleção da base no pgAdmin, inicializou a base isolada e executou com sucesso a interface de carga, auditoria e exportação; os 14 testes unitários passaram na versão final. Ver [21_final_reproduction.md](21_final_reproduction.md). As pendências históricas relativas à execução da interface estão resolvidas. Não houve nova varredura exaustiva do histórico nem revisão dos JSONs brutos; estes permanecem locais, sem impedir a publicação das sínteses. A mudança de visibilidade ainda não foi confirmada.

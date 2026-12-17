@@ -123,7 +123,7 @@ python -m src.verify_stream_load --run 1
 python tests/02_concurrency.py --database cooperative_credit_stream_test_1
 ```
 
-Use um identificador de execução ainda não existente; o teste cria um banco novo e requer permissão CREATEDB ou equivalente. O teste concorrente exige indicação explícita de um banco de teste, não a carteira principal. 14 testes unitários, 9 regressões SQL e 3 verificações concorrentes aprovadas na regressão D-013, além de rollback, auditorias e reconciliação independente de indicadores. A interface de linha de comando é um adaptador do carregador testado; a verificação ponta a ponta da versão de publicação ainda depende de execução local. Consulte o [roteiro final](docs/RELEASE_CHECK.md).
+Use um identificador de execução ainda não existente; o teste cria um banco novo e requer permissão CREATEDB ou equivalente. O teste concorrente exige indicação explícita de um banco de teste, não a carteira principal. 14 testes unitários, 9 regressões SQL e 3 verificações concorrentes aprovadas na regressão D-013, além de rollback, auditorias e reconciliação independente de indicadores. A versão definitiva das interfaces de carga, auditoria e exportação foi validada em 17/12/2026 em banco isolado recém-inicializado: 5.920 registros conferidos, indicadores independentes reconciliados, 13 CSVs (2.935 linhas de dados) e 14 testes unitários aprovados. Consulte a [evidência final](results/21_final_reproduction.md) e o [roteiro de reprodução](docs/RELEASE_CHECK.md).
 
 Para reproduzir o benchmark (banco isolado novo; confirme recursos disponíveis):
 

@@ -23,7 +23,8 @@ Os registros numerados são históricos: descrevem resultados e pendências na d
 | [17](17_final_scalability.md) | 100 mil associados, análise assintótica | Concluído; otimização encerrada |
 | [18](18_csv_export.md) | 13 CSVs, hashes e reconciliação | Concluído |
 | [19](19_power_bi_integration.md) | Um CSV e uma função no Power BI | Concluído no escopo |
-| [20](20_release_review.md) | Revisão e triagem de segurança | Publicação pendente |
+| [20](20_release_review.md) | Revisão e triagem de segurança | Revisão concluída; publicação pendente |
+| [21](21_final_reproduction.md) | Reprodução da instalação, carga, auditoria, CSV e testes unitários | Aprovada |
 
 ## Reproduzir experimentos
 
