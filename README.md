@@ -2,6 +2,15 @@
 
 Projeto de portfólio em Ciência da Computação: inteligência de dados aplicada à carteira de crédito de uma cooperativa fictícia, com PostgreSQL e Python. Dados exclusivamente sintéticos; não representa sistemas internos, políticas ou resultados reais do Sicredi.
 
+## Resultados em destaque
+
+- 100.000 associados e 5.403.182 registros gerados, carregados e auditados em um experimento local.
+- Integridade transacional com testes de rollback e concorrência; matemática SAC/Price com precisão decimal.
+- Nove funções analíticas em oito scripts SQL, 13 CSVs reconciliados e teste de integração com Power BI.
+- Comparação de estratégias de carga e análise de complexidade e memória, com hipóteses e limitações explícitas.
+
+Para conhecer os principais resultados sem executar o banco, consulte [reprodutibilidade](results/12_reproducibility.md), [escalabilidade](results/17_final_scalability.md) e [interoperabilidade](results/19_power_bi_integration.md).
+
 ## Problema de negócio
 
 Produzir indicadores confiáveis de concessão, recebimentos, saldo em aberto, atraso, comparação entre agências, modalidades e sistemas de amortização, e priorização de cobrança por valor ou antiguidade. O sistema não estima risco, recuperação ou lucro.
@@ -24,6 +33,22 @@ flowchart LR
 - **BI:** `sql/03_installment_snapshot.sql` até `sql/10_contractual_receivables.sql`. Granularidade e data de referência explícitas; funções SQL reutilizáveis.
 - **Validação:** `tests/`, `src/verify_stream_load.py`, `src/profile_stream.py` e [registros experimentais](results/).
 
+### Modelo entidade-relacionamento (cardinalidades)
+
+```mermaid
+erDiagram
+    BRANCHES ||--o{ MEMBERS : current_branch
+    BRANCHES ||--o{ LOANS : originating_branch
+    MEMBERS ||--o{ LOANS : borrows
+    CREDIT_PRODUCTS ||--o{ LOANS : classifies
+    LOANS ||--|{ INSTALLMENTS : schedules
+    MEMBERS ||--o{ PAYMENTS : makes
+    PAYMENTS ||--|{ PAYMENT_ALLOCATIONS : distributes
+    INSTALLMENTS ||--o{ PAYMENT_ALLOCATIONS : receives
+```
+
+As cardinalidades representam os estados válidos após a transação, não os estados intermediários permitidos pelas restrições adiadas. Esquema físico em [sql/01_schema.sql](sql/01_schema.sql); regras de integridade em [sql/02_integrity.sql](sql/02_integrity.sql).
+
 ## Execução
 
 Ambiente testado: Windows, Python 3.11.5, PostgreSQL 19.0 (versão reportada pelo servidor local), Psycopg e pgAdmin 4.
@@ -42,6 +67,8 @@ python -m pip install -r requirements.txt
 ```powershell
 python -m src.load_portfolio --seed 42 --members 100 --batch-size 1000
 ```
+
+O carregador recusa um banco não vazio. Para verificar a carteira de referência depois da carga, execute `python -m src.audit_data` (parâmetros de referência: 100 associados, semente 42; veja [evidência](results/12_reproducibility.md)).
 
 A interface suporta até 100.000 associados e lotes de até 10.000; a configuração de escala validada foi lote de 1.000. Não reexecute os scripts de criação em banco já instalado nem a carga em banco não vazio.
 

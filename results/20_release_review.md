@@ -1,0 +1,18 @@
+# DOC-01 — Revisão final para publicação
+
+17/12/2026. Base revisada: 3f84739a7ba2cd0a914d561ee979dfa513ba8001.
+
+## Revisão concluída
+
+- README com contexto de negócio, arquitetura, cardinalidades, execução, testes, resultados, limitações e integração.
+- Documentação de decisões, contrato de exportação, evidências experimentais 01–19 e licença MIT presentes.
+- Inventário da árvore main: arquivos de código, documentação, testes e configuração; nenhuma pasta de ambiente virtual, arquivo .env, CSV, ZIP, dump ou PBIX identificado.
+- Revisão direcionada de src/generate_data.py, src/stream_load.py, src/load_portfolio.py, src/export_bi.py, src/audit_data.py, src/benchmark.py, src/profile_load.py, src/profile_stream.py, src/compare_validation.py, src/verify_bulk_load.py, src/verify_stream_load.py e tests/02_concurrency.py: parâmetros locais e senhas obtidas via getpass; nenhuma credencial fixa identificada nesses arquivos. sql/create_BD.sql não define credenciais. Revisão adicional de README, decisões, exportação e registros de perfil não identificou credenciais fixas.
+- .gitignore cobre ambiente virtual, .env, exportações e arquivos Power BI locais. Ignore não remove arquivos já rastreados.
+- Branches remotas observadas: main e perf/val-02. Repositório privado.
+
+## Limites e pendências
+
+Não foi realizada varredura exaustiva de todos os blobs e do histórico Git, nem nova execução PostgreSQL nesta revisão documental. Uma tentativa de revisão automatizada de todos os arquivos excedeu o limite de chamadas do conector. A interface load_portfolio.py é adaptador do carregador validado, mas sua execução específica segue sem confirmação local. Testes anteriores documentados permanecem como evidência. Antes de tornar público, verificar histórico e arquivos rastreados localmente, incluindo branches e tags; caso haja segredo, revogar/rotacionar e tratar histórico antes de publicar. A visibilidade ainda não foi alterada. Não publicar arquivos PBIX, credenciais ou exportações locais deste teste por padrão. Os CSVs sintéticos validados podem alimentar o projeto independente de Excel/Power BI.
+
+Nenhuma alteração de implementação ou novo experimento nesta revisão. DOC-01 só deve ser marcado como concluído após verificação final de segurança e publicação confirmada pelo autor.

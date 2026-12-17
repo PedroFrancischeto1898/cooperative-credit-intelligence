@@ -224,3 +224,7 @@ __marimo__/
 
 # Generated BI exports (local by default)
 /exports/
+
+# Local Power BI integration test artifacts
+*.pbix
+*.pbit
