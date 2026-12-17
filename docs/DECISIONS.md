@@ -30,7 +30,7 @@ PostgreSQL local como solução principal (substitui as propostas anteriores de 
 ## D-005 — Representação numérica
 - Valores monetários: NUMERIC(15,2); taxa efetiva mensal como fração NUMERIC(9,8) (2% = 0.02000000).
 - Cálculos Python com Decimal, 28 algarismos significativos intermediários e ROUND_HALF_UP para valores monetários.
-- Ajustar última amortização para eliminar resíduos e garantir soma exata do principal; no Price a última prestação pode variar. Testar limites de entrada e situações em que arredondamento poderia produzir cronogramas inválidos. Tolerância de valor presente ainda a fundamentar.
+- Ajustar última amortização para eliminar resíduos e garantir soma exata do principal; no Price a última prestação pode variar. Testar limites de entrada e situações em que arredondamento poderia produzir cronogramas inválidos. A tolerância de valor presente implementada soma os limites de meio centavo de erro dos juros de cada período, descontados pela taxa contratual, mais uma pequena margem relativa de 10^-23 do principal para a aritmética Decimal. A recorrência do saldo com amortização total do principal permite obter esse limite por telescopagem. Ver src/amortization.py e results/03_amortization.md.
 - Política didática, não política interna do Sicredi.
 
 ## D-006 — Integridade e transações
@@ -38,7 +38,17 @@ PostgreSQL local como solução principal (substitui as propostas anteriores de 
 - Python responsável pelos algoritmos financeiros e orquestração. Testes matemáticos, estruturais, analíticos e transacionais.
 - Contratação com todas as parcelas e pagamento com todas as alocações são unidades atômicas. Falhas devem provocar rollback.
 - READ COMMITTED com bloqueios explícitos (SELECT FOR UPDATE), antes das validações, em ordem consistente para reduzir deadlocks. Implementação deve proteger todas as operações relevantes (INSERT/UPDATE/DELETE, inclusive alterações dos registros-pai) e testar concorrência real com duas conexões. Não presumir que triggers adiados isoladamente impedem condições de corrida.
-- Detalhes de bloqueio, validação de datas e demais invariantes serão especificados na implementação e testados antes de declarar a integridade garantida.
+- Os detalhes implementados estão em sql/02_integrity.sql; a evidência local inclui um cenário concorrente de duas alocações que, somadas, excederiam a prestação. Esse cenário não prova ausência de todas as condições de corrida ou deadlocks.
+
+### Justificativa da fronteira Python–PostgreSQL
+
+As restrições declarativas são a primeira opção; os triggers são usados para invariantes entre registros que PK/FK/UNIQUE/CHECK não expressam isoladamente. As validações adiadas permitem inserir um contrato com suas parcelas, ou um pagamento com suas alocações, em uma transação atômica. Bloqueios explícitos protegem as verificações agregadas contra escritas concorrentes nos cenários previstos. As verificações adicionais têm custo de escrita; o desempenho ainda deve ser medido.
+
+Para a validade matemática do cronograma, a escolha é manter uma única implementação em Python, pura e testável, com política de arredondamento centralizada. Duplicar SAC/Price em PL/pgSQL exigiria manter duas implementações consistentes e aumentaria o custo de evolução e potencialmente o custo de escrita. Isso não implica que a validação redundante seja sempre inadequada: em um sistema transacional com múltiplos escritores independentes, a proteção da fronteira de confiança pode justificar controles adicionais.
+
+O compromisso aceito é que a integridade matemática depende do fluxo de geração validado. Uma escrita direta pode inserir juros não negativos incompatíveis com a taxa pactuada ou alterar taxa e sistema sem regenerar as parcelas, mantendo os invariantes estruturais. O projeto não implementa controle de acesso que imponha esse fluxo nem imutabilidade dos contratos. Por exemplo, para SAC de R$ 3.000, três meses e taxa mensal de 2%, amortizações de R$ 1.000 e juros de R$ 60, R$ 40 e R$ 20 são coerentes; juros de R$ 90, R$ 80 e R$ 70 também poderiam passar nos triggers, apesar de incompatíveis com a matemática contratual.
+
+Alternativas para outro escopo: limitar permissões e centralizar escritas em um fluxo validado; impedir alterações indevidas de contratos; ou transferir os cálculos para uma implementação única no banco e testá-la. A escolha dependeria dos requisitos de operação, segurança e auditoria. Não foram implementados esses controles porque o projeto é uma carteira sintética para BI, não um sistema bancário de produção. Não se deve interpretar o uso de DRY ou KISS como garantia de integridade universal.
 
 ## D-007 — Eficiência e interoperabilidade
 - Começar com índices de PK/UNIQUE. Avaliar índices candidatos: loans(member_id), loans(originating_branch_id, contracted_at), installments(due_date), payments(paid_at), payment_allocations(installment_id).
@@ -50,6 +60,13 @@ PostgreSQL local como solução principal (substitui as propostas anteriores de 
 Consolidação das escolhas aprovadas durante a implementação: cinco faixas de atraso (1–30, 31–60, 61–90, 91–180, 181+ dias); rankings independentes por associado, sem pesos ou inferência de recuperação; projeção exclusivamente contratual dos recebimentos, separando vencidos, vencimento na referência e futuros, descontadas as alocações já realizadas; recebimentos históricos pela data efetiva do pagamento. Comparações por modalidade e sistema são descritivas. A simulação controlada SAC/Price fica no projeto BI/Excel. Nenhuma nova funcionalidade SQL está prevista.
 
 Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por parcela, 04 Q-02 agência, 05 Q-03 aging, 06 Q-04 cobrança, 07 Q-05 concessões mensais, 08 Q-06 modalidades, 09 Q-07 sistemas, 10 Q-08 recebimentos. A criação inicial do banco é etapa 00.
+
+### Justificativas analíticas
+
+- O snapshot por parcela centraliza as regras de saldo e vencimento. Agregações por agência e modalidade reutilizam essa base; as médias de prazo e taxa em SAC/Price são calculadas por contrato, evitando ponderação involuntária pelo número de parcelas. A concessão mensal usa diretamente a granularidade do contrato e os recebimentos históricos seguem a granularidade das alocações, respeitando o evento de pagamento.
+- A proporção vencida em aberto mede a fração do valor original das prestações já vencidas que continua pendente. Não mede a proporção de contratos inadimplentes, risco de crédito ou inadimplência regulatória. Denominador zero significa indicador indefinido. O saldo em aberto inclui juros contratuais e não equivale ao saldo do principal.
+- Em SAC e Price, as comparações observadas não isolam o efeito do sistema, porque principal, taxa e prazo diferem. Uma comparação matemática mantendo essas condições constantes pertence ao projeto BI/Excel; ainda não foi implementada.
+- O fluxo futuro contratual é uma descrição das obrigações remanescentes, não uma previsão de entradas efetivas ou de rentabilidade. Os rankings por valor e antiguidade identificam prioridades para investigação; sem custos e probabilidades de recuperação não sustentam uma política ótima de cobrança.
 
 ## Limites de implementação e interpretação
 
