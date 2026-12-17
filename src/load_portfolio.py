@@ -10,6 +10,8 @@ from src.stream_load import load_stream
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", default="cooperative_credit",
+                        help="Existing project database (default: cooperative_credit)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--members", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=1000)
@@ -22,7 +24,7 @@ def main():
                   port=input("Port [5432]: ").strip() or "5432",
                   user=input("User [postgres]: ").strip() or "postgres",
                   password=getpass("PostgreSQL password: "), connect_timeout=5)
-    with psycopg.connect(**config, dbname="cooperative_credit", autocommit=True) as conn:
+    with psycopg.connect(**config, dbname=args.database, autocommit=True) as conn:
         with conn.transaction():
             conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             counts = load_stream(conn, args.seed, args.members, args.batch_size,

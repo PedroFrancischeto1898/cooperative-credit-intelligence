@@ -20,3 +20,8 @@ Nenhuma alteração de implementação ou novo experimento nesta revisão. DOC-0
 ## Verificação local final — 17/12/2026
 
 O autor forneceu a saída dos comandos Git: main sincronizada com origin/main em f6bd5a2, sem alterações rastreadas pendentes. Os 17 relatórios JSON experimentais permanecem não rastreados. O inventário de caminhos em git log --all não apresentou arquivos sensíveis identificáveis. A busca direcionada via git rev-list --all e git grep -I -i -l -E por atribuições textuais de credenciais, cabeçalhos de chave privada, prefixos ghp_/github_pat_ e URI postgresql:// não retornou ocorrências. Trata-se de triagem heurística, não garantia exaustiva de ausência de segredos. Revisão documental e triagem de segurança concluídas no escopo do portfólio; publicação pública ainda depende de confirmação do autor. Preservar relatórios locais e evitar adicioná-los indiscriminadamente.
+
+
+## Revisão estática independente — base 4dbbeaa
+
+A leitura da árvore versionada identificou ajustes de documentação, seleção do banco de perfil, mensagens de benchmark e proteção de relatórios locais, sem necessidade de alterar as regras financeiras ou os algoritmos. O estado corrente e a verificação de publicação estão em docs/RELEASE_CHECK.md e results/README.md. A revisão estática não substitui a execução local da interface final nem a inspeção de relatórios brutos. A publicação ainda não foi confirmada.

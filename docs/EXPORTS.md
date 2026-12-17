@@ -48,3 +48,8 @@ SELECT * FROM public.branch_indicators(CAST('2026-12-01' AS DATE))
 4. Conferir as quatro agências, os valores e proporções; Fechar e Aplicar. A localidade de conversão não altera moeda ou idioma de apresentação. Para outros CSVs, respeitar granularidade e tipos próprios de cada tabela.
 
 A evidência cobre uma função e um CSV no Power BI Desktop, não DirectQuery, atualização agendada, importação de todos os CSVs ou validação de um modelo semântico final. Não foi confirmada a gravação do PBIX. Para Excel/Power Query, usar importação com localidade compatível, em vez de abrir CSV por duplo clique.
+
+
+## Proveniência entre projetos
+
+Ao transferir os CSVs para o projeto Excel/Power BI, preserve um registro junto ao conjunto exportado com: commit da geração/exportação (ou indicação de versão desconhecida), semente e quantidade de associados informadas pelo responsável pela carga, data de início e referência, data da exportação, contagem de linhas e SHA-256 de cada CSV. O exportador não persiste nem infere a semente; não declarar valores que não tenham sido confirmados. Os hashes da carteira de referência em results/18_csv_export.md dizem respeito aos arquivos efetivamente avaliados, não a qualquer reconstrução com IDs distintos. Não misturar arquivos de exportações diferentes. Para selecionar uma base isolada, use `python -m src.export_bi --database NOME --output CAMINHO`.

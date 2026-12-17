@@ -228,3 +228,8 @@ __marimo__/
 # Local Power BI integration test artifacts
 *.pbix
 *.pbit
+
+# Raw local experiment reports; publish only reviewed copies in results/evidence/.
+/results/benchmark_*.json
+/results/profile_load_*.json
+/results/compare_validation_*.json

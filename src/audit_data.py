@@ -134,6 +134,8 @@ def audit_branch_indicators(conn, dataset):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", default="cooperative_credit",
+                        help="Existing project database (default: cooperative_credit)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--members", type=int, default=100)
     args = parser.parse_args()
@@ -149,7 +151,7 @@ def main():
     user = input("User [postgres]: ").strip() or "postgres"
     password = getpass("PostgreSQL password: ")
     with psycopg.connect(host=host, port=port, user=user, password=password,
-                         dbname="cooperative_credit", connect_timeout=5) as conn:
+                         dbname=args.database, connect_timeout=5) as conn:
         # One consistent read snapshot; PostgreSQL rejects writes in this transaction.
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         audit_tables(conn, expected)

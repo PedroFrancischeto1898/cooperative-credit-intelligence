@@ -93,7 +93,7 @@ def prepare_database(config, database, members):
         for path in scripts:
             conn.execute(path.read_text(encoding="utf-8"))
         dataset = generate(42, members)
-        print("Loading synthetic data with all integrity triggers enabled.", flush=True)
+        print("Loading synthetic data with exclusive COPY and set-based financial validation.", flush=True)
         started = perf_counter()
         with conn.transaction():
             conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")

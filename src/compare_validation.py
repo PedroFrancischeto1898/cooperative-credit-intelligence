@@ -2,7 +2,8 @@
 
 Run from the repository root:
     python -m src.compare_validation --run 1
-Uses a NEW small fixture database and the existing 10,000-member stream profile.
+Uses a NEW small fixture database and an existing 10,000-member stream profile.
+Select the profile with --profile-database; the default uses the current naming convention.
 No existing database is modified. The original bulk loader keeps the reference SQL.
 """
 import argparse
@@ -185,9 +186,13 @@ def benchmark(config, database, validators):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=int, default=1)
+    parser.add_argument("--profile-database", default="cooperative_credit_profile_10000_stream_1000_1_reference",
+                        help="Existing 10,000-member streaming profile database (read only)")
     args = parser.parse_args()
     if not 1 <= args.run <= 999:
         parser.error("run must be 1..999")
+    if not args.profile_database.startswith("cooperative_credit_profile_10000_stream_"):
+        parser.error("--profile-database must identify a 10,000-member stream profile database")
     destination = ROOT / "results" / f"compare_validation_{args.run}.json"
     if destination.exists():
         parser.error(f"Report already exists: {destination}")
@@ -198,7 +203,7 @@ def main():
     database = f"cooperative_credit_validation_test_{args.run}"
     validators = scripts()
     fixtures = verify(config, database, validators)
-    performance = benchmark(config, "cooperative_credit_profile_10000_stream_1000_1", validators)
+    performance = benchmark(config, args.profile_database, validators)
     report = dict(run=args.run, fixture_database=database, fixtures=fixtures,
                   benchmark=performance)
     with destination.open("x", encoding="utf-8") as output:

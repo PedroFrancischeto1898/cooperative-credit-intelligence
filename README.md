@@ -15,6 +15,21 @@ Para conhecer os principais resultados sem executar o banco, consulte [reproduti
 
 Produzir indicadores confiáveis de concessão, recebimentos, saldo em aberto, atraso, comparação entre agências, modalidades e sistemas de amortização, e priorização de cobrança por valor ou antiguidade. O sistema não estima risco, recuperação ou lucro.
 
+### Exemplo de resultado de negócio
+
+Na carteira de referência (seed 42, 100 associados, 140 contratos, 01/12/2026):
+
+| Indicador | Valor |
+|---|---:|
+| Principal contratado | R$ 4.360.955,00 |
+| Prestações contratadas | R$ 5.063.467,62 |
+| Recebido | R$ 3.730.492,55 |
+| Saldo em aberto | R$ 1.332.975,07 |
+| Vencido em aberto | R$ 655.636,33 |
+| Proporção vencida em aberto | 14,95% |
+
+A agência B04 possui o maior saldo vencido em aberto (R$ 199.141,25) e a maior proporção vencida (15,95%) nessa realização sintética. Isso permite selecionar uma prioridade de investigação, não inferir eficiência, risco real ou causas. Consulte [indicadores por agência](results/06_branch_indicators.md).
+
 ## Arquitetura
 
 ```mermaid
@@ -51,6 +66,8 @@ As cardinalidades representam os estados válidos após a transação, não os e
 
 ## Execução
 
+Execute os comandos Python a partir da raiz do repositório. Para os scripts SQL, use pgAdmin (Query Tool) ou psql; a criação do banco deve ser executada separadamente, fora de uma transação.
+
 Ambiente testado: Windows, Python 3.11.5, PostgreSQL 19.0 (versão reportada pelo servidor local), Psycopg e pgAdmin 4.
 
 ```powershell
@@ -68,7 +85,7 @@ python -m pip install -r requirements.txt
 python -m src.load_portfolio --seed 42 --members 100 --batch-size 1000
 ```
 
-O carregador recusa um banco não vazio. Para verificar a carteira de referência depois da carga, execute `python -m src.audit_data` (parâmetros de referência: 100 associados, semente 42; veja [evidência](results/12_reproducibility.md)).
+O carregador recusa um banco não vazio. As interfaces de carga, auditoria e exportação aceitam `--database NOME` para selecionar uma base isolada com o mesmo esquema; o padrão continua sendo `cooperative_credit`. Para verificar a carteira de referência depois da carga, execute `python -m src.audit_data` (parâmetros de referência: 100 associados, semente 42; veja [evidência](results/12_reproducibility.md)).
 
 A interface suporta até 100.000 associados e lotes de até 10.000; a configuração de escala validada foi lote de 1.000. Não reexecute os scripts de criação em banco já instalado nem a carga em banco não vazio.
 
@@ -106,7 +123,7 @@ python -m src.verify_stream_load --run 1
 python tests/02_concurrency.py --database cooperative_credit_stream_test_1
 ```
 
-Use um identificador de execução ainda não existente; o teste cria um banco novo. 14 testes unitários, 9 regressões SQL e 3 verificações concorrentes aprovadas na regressão D-013, além de rollback, auditorias e reconciliação independente de indicadores. A nova interface de linha de comando é um adaptador do carregador testado; sua execução local específica ainda não foi confirmada.
+Use um identificador de execução ainda não existente; o teste cria um banco novo e requer permissão CREATEDB ou equivalente. O teste concorrente exige indicação explícita de um banco de teste, não a carteira principal. 14 testes unitários, 9 regressões SQL e 3 verificações concorrentes aprovadas na regressão D-013, além de rollback, auditorias e reconciliação independente de indicadores. A interface de linha de comando é um adaptador do carregador testado; a verificação ponta a ponta da versão de publicação ainda depende de execução local. Consulte o [roteiro final](docs/RELEASE_CHECK.md).
 
 Para reproduzir o benchmark (banco isolado novo; confirme recursos disponíveis):
 
@@ -132,4 +149,4 @@ A exportação usa o banco existente, transação somente leitura com snapshot c
 
 Núcleo SQL/Python, avaliação de escala, exportação CSV e teste de interoperabilidade com Power BI concluídos. A exportação de 13 arquivos foi validada por reprodução e reconciliação financeira; a função branch_indicators foi carregada no Power BI por conexão PostgreSQL (modo Importar) e por CSV com tipagem explícita. Não foram testados DirectQuery, atualização agendada nem a importação de todos os arquivos no Power BI. O dashboard é objeto de projeto separado. Sem dados reais, risco preditivo, juros moratórios, renegociação ou histórico de edições retroativas. A matemática SAC/Price é garantida pelo gerador testado, não recalculada pelos triggers; escritas diretas fora do fluxo podem violar a coerência matemática. O projeto não é um sistema bancário de produção. A carga em massa não se aplica a banco operacional concorrente.
 
-[Decisões e limitações](docs/DECISIONS.md) · [Evidências de testes](results/) · [Licença](LICENSE)
+[Guia técnico e fundamentos](docs/TECHNICAL_GUIDE.md) · [Decisões e limitações](docs/DECISIONS.md) · [Índice de evidências e reprodução](results/README.md) · [Verificação de publicação](docs/RELEASE_CHECK.md) · [Licença](LICENSE)

@@ -12,8 +12,11 @@ from psycopg.errors import CheckViolation
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--database', default='cooperative_credit')
+    parser.add_argument('--database', required=True,
+                        help='Explicitly select an isolated project test database')
     args = parser.parse_args()
+    if args.database == 'cooperative_credit':
+        parser.error('Use an isolated test database, not the main portfolio')
     config = dict(
         host=input("PostgreSQL host [localhost]: ").strip() or "localhost",
         port=input("Port [5432]: ").strip() or "5432",

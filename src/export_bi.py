@@ -74,6 +74,8 @@ def export_portfolio(conn, destination, start, as_of):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", default="cooperative_credit",
+                        help="Existing project database (default: cooperative_credit)")
     parser.add_argument("--start", type=date.fromisoformat, default=START_DATE)
     parser.add_argument("--as-of", type=date.fromisoformat, default=REFERENCE_DATE)
     parser.add_argument("--output", type=Path)
@@ -87,7 +89,7 @@ def main():
                   port=input("Port [5432]: ").strip() or "5432",
                   user=input("User [postgres]: ").strip() or "postgres",
                   password=getpass("PostgreSQL password: "), connect_timeout=5)
-    with psycopg.connect(**config, dbname="cooperative_credit", autocommit=True) as conn:
+    with psycopg.connect(**config, dbname=args.database, autocommit=True) as conn:
         counts = export_portfolio(conn, destination, args.start, args.as_of)
     for name, count in counts.items():
         print(f"{name}.csv: {count} rows")

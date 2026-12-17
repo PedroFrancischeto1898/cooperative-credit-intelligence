@@ -1,6 +1,6 @@
 # Decisões técnicas e plano de execução
 
-Registro consolidado em 16/12/2026. Todas as decisões D-001 a D-007 foram aprovadas pelo autor durante o planejamento. O estado da implementação e das validações está atualizado no plano abaixo; evidências em results/.
+Registro consolidado em 16/12/2026. Todas as decisões D-001 a D-007 foram aprovadas pelo autor durante o planejamento. Este é um registro histórico de decisões e estados em suas respectivas datas, não uma lista de pendências atual. Para o estado final, consulte a seção D-016, o [guia técnico](TECHNICAL_GUIDE.md) e o [índice de evidências](../results/README.md).
 
 ## D-001 — Problema de negócio
 Analisar uma carteira de crédito de uma cooperativa fictícia, produzindo indicadores confiáveis para gestão de agências, modalidades e associados. Dados exclusivamente sintéticos, sem dados pessoais reais. Projeto independente inspirado em produtos financeiros publicamente documentados pelo Sicredi; não reproduz seus sistemas internos.
@@ -85,14 +85,14 @@ Ordem dos scripts principais: 01 esquema, 02 integridade, 03 Q-01 posição por 
 - [x] IMP-01.3 — estruturação inicial do repositório; diretórios de exportação final ainda sujeitos à etapa IMP-02.
 - [x] IMP-01.4 — esquema das sete tabelas, restrições, triggers e transações; testes locais aprovados.
 - [x] IMP-01.5 — algoritmos SAC/Price e geração sintética implementados e executados localmente; auditoria de reprodutibilidade aprovada para os parâmetros originais (VAL-01.1).
-- [x] IMP-02.1 — oito consultas analíticas implementadas e validadas localmente.
+- [x] IMP-02.1 — nove funções analíticas em oito scripts implementadas e validadas localmente.
 - [x] IMP-02.2 — exportação reproduzível dos 13 CSVs e interoperabilidade Power BI validada em modo Importar (PostgreSQL e CSV para branch_indicators); evidências em results/18_csv_export.md e results/19_power_bi_integration.md.
 - [x] VAL-01 — testes implementados de integridade, matemática, rollback, concorrência e indicadores (67/67 conforme confirmações locais; evidências em results/).
 - [x] VAL-01.1 — auditoria de reprodutibilidade: duas gerações iguais, 5.920 registros correspondentes nas sete tabelas e indicadores por agência reconciliados independentemente em Python; evidência local em results/12_reproducibility.md.
 - [x] VAL-02 — avaliação de desempenho e escala, concluída em results/17_final_scalability.md.
 - [ ] DOC-01 — documentação final revisada e verificação direcionada do histórico Git concluída sem ocorrências; falta apenas confirmar publicação pública (results/20_release_review.md).
 
-O repositório deve permanecer privado até revisão e validação final. Não armazenar senhas, tokens ou arquivos .env versionados. O prazo de candidatura é 18/12/2026; o orçamento inicial de 90 minutos é uma referência de escopo, não uma garantia. O TCC tem prioridade e a candidatura não depende da conclusão do projeto.
+O repositório deve permanecer privado até revisão e validação final. Não armazenar senhas, tokens ou arquivos .env versionados. A publicação depende da revisão de segurança e da verificação final de reprodução.
 
 
 ## D-009 — Carga inicial em massa e validação em conjuntos
@@ -185,3 +185,12 @@ Encerrada a otimização conforme D-014, com autorização do autor para conclui
 ## Registro de encerramento da IMP-02.2 (17/12/2026)
 
 Exportador src/export_bi.py executado pelo autor na carteira de referência: 13 CSVs, duas exportações iguais por SHA-256 e reconciliação registrada em results/18_csv_export.md. Teste local de interoperabilidade confirmado por capturas de tela: branch_indicators via PostgreSQL no modo Importar e via CSV com conversão explícita de tipos e localidade. Ambas as tabelas carregadas no modelo Power BI Desktop. Ver results/19_power_bi_integration.md e docs/EXPORTS.md. Não altera regras de negócio, não valida DirectQuery nem modelo BI final. DOC-01 permanece pendente.
+
+
+## D-016 — Revisão independente e preparação da publicação
+
+Base da revisão estática: 4dbbeaa0bb519ee4a33a1e45dbed4e0af7585f26. Núcleo financeiro, esquema, triggers, consultas, geração e auditoria em lotes preservados. Os geradores e validadores de referência permanecem congelados como comparadores experimentais; mudanças futuras nas regras exigiriam nova validação cruzada. Não se recomenda nova otimização ou refatoração abrangente nesta versão.
+
+Corrigida a seleção do banco de perfil em compare_validation.py, a descrição da carga em benchmark.py e a seleção explícita do banco no teste concorrente. Interfaces de carga, auditoria de referência e exportação permitem indicar base isolada para reprodução. Relatórios brutos locais têm padrões de exclusão Git específicos; cópias selecionadas e revisadas podem ser preservadas em results/evidence/. A documentação distingue solução atual, evidência histórica, interpretação e limites.
+
+Estado atual: implementação e experimentos anteriores concluídos segundo registros 01–20; revisão estática concluída; verificação ponta a ponta das interfaces finais, eventual inclusão de evidência bruta revisada e confirmação de publicação permanecem pendentes. Não foram repetidos os experimentos de escala nesta revisão. Ver docs/RELEASE_CHECK.md. DOC-01 só deve ser encerrado após confirmação da publicação.
