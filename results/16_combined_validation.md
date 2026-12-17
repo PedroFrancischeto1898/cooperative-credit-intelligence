@@ -35,3 +35,34 @@ Candidate meets tested acceptance/rejection equivalence and shows a consistent d
 
 ### Adoção experimental aprovada
 D-013 registra a aprovação de integração no carregador stream; a validação transacional e o perfil integrado continuam pendentes. O validador de referência permanece selecionável.
+
+
+## D-013 — Integrated streaming profiles (17/12/2026)
+Source: profile_load_10000_stream_1000_1_reference.json and profile_load_10000_stream_1000_1_combined.json, supplied by author. Both report identical settings, seed 42, batch size 1000, ten batches, identical 537731 rows, full row audit passed, observed_calls_match true and functions empty. The new unit/integration/concurrency console outputs were not supplied; do not treat those regressions as completed.
+
+| Metric | Reference | Combined |
+|---|---:|---:|
+| Generation (s) | 2.3262721 | 2.1736365 |
+| Generation + insertion (s) | 17.2128001 | 16.7323601 |
+| ANALYZE (s) | 0.5506002 | 0.9708050 |
+| Validation (s) | 4.0124016 | 3.7454041 |
+| Generation + load through commit (s) | 21.8099242 | 21.4975438 |
+| Audit (s) | 3.4108013 | 3.8914325 |
+| Generation + load + audit (s) | 25.2207255 | 25.3889763 |
+| Traced generation peak (bytes) | 12015284 | 12015284 |
+| Traced audit peak (bytes) | 29174910 | 29174910 |
+
+Descriptive changes: validation -6.65%, generation+load -1.43%, total +0.67%. ANALYZE +76.32%, audit +14.09% despite unchanged code. Single separate loads do not isolate causal effects; 46.13% from previous paired post-commit validation experiment is not reproduced as integrated gain. Traced generation/audit memory unchanged, not a measurement of server or load-phase memory.
+
+Replayed plans (ms, root shared hits):
+| Check | Reference ms | Combined ms | Reference hits | Combined hits |
+|---|---:|---:|---:|---:|
+| Schedule | 332.368 | | 2611 | |
+| Due date | 1018.800 | | 400112 | |
+| Schedule + due date | | 330.960 | | 2611 |
+| Payment total | 543.249 | 542.780 | 3206 | 3206 |
+| Overpayment | 656.824 | 792.448 | 4819 | 4819 |
+| Borrower/date | 1888.586 | 2300.190 | 923929 | 923929 |
+| Sum | 4439.827 | 3966.378 | 1334677 | 934565 |
+
+All root plans have zero temp read/write blocks and shared reads. Schedule/date operations: 1351.168 ms vs 330.960 ms; same reduction in root block hits (402723 -> 2611) and removal of 199152 separate loan index searches. Other unchanged plans vary in runtime; sum of replayed times is not actual DO timing. Borrower/date is 58.0% of combined replay times, still has 923929 shared hits. Retain combined as experimental default on strength of mathematical equivalence, paired test and reduced work, not on claim of improved end-to-end timing. Pending unit/integration/concurrency regression evidence after D-013. Proposed next experiment (not implemented or approved): compare existing borrower/date LIMIT 1 query to exhaustive aggregate COUNT(*) plus MIN(payment_id) (only need reject if count>0, preserve witness via minimum; exact predicates unchanged), and optionally a transaction-local planner experiment with enable_nestloop off solely to understand alternative plans. No global planner tuning or change to operational triggers. Measure on same valid snapshot and test invalid cases before adoption; evaluate overhead on invalid inputs. No main merge.
