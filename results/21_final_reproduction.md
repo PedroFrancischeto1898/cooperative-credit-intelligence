@@ -66,4 +66,4 @@ Contagens iguais às de [18](18_csv_export.md). Os hashes dos novos arquivos nã
 
 ## Conclusão e limites
 
-Reprodução local das interfaces de publicação aprovada. O resultado não substitui os testes de concorrência, regressões SQL e perfis grandes anteriormente registrados, que não foram repetidos nesta etapa. A verificação final não requer repetir a escala de 100 mil associados. Os CSVs e JSONs locais não foram adicionados ao Git; nenhum caminho pessoal ou senha foi reproduzido neste registro. Publicação depende da confirmação de visibilidade do autor.
+Reprodução local das interfaces de publicação aprovada. O resultado não substitui os testes de concorrência, regressões SQL e perfis grandes anteriormente registrados, que não foram repetidos nesta etapa. A verificação final não requer repetir a escala de 100 mil associados. Os CSVs e JSONs locais não foram adicionados ao Git; nenhum caminho pessoal ou senha foi reproduzido neste registro. Publicação posteriormente confirmada em 17/12/2026, conforme [registro de encerramento](20_release_review.md).
